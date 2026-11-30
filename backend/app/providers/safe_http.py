@@ -6,7 +6,7 @@ import random
 import socket
 import ssl
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 from urllib.robotparser import RobotFileParser
@@ -22,11 +22,14 @@ MAX_RESPONSE_BYTES = 256 * 1024
 MAX_HTML_BYTES = 2 * 1024 * 1024
 VANG_HOST = "www.vang.today"
 VANG_PATH = "/api/prices"
+VCB_HOST = "www.vietcombank.com.vn"
+VCB_PATH = "/api/exchangerates"
 ENDPOINTS = {
     (VANG_HOST, VANG_PATH): ("application/json", MAX_RESPONSE_BYTES),
     (FIXED_HOST, FIXED_PATH): ("application/json", MAX_RESPONSE_BYTES),
     (BTMH_HOST, BTMH_PATH): ("text/html", MAX_HTML_BYTES),
     (BTMH_HOST, "/robots.txt"): ("text/plain", 16 * 1024),
+    (VCB_HOST, VCB_PATH): ("application/json", MAX_RESPONSE_BYTES),
 }
 
 
@@ -37,7 +40,7 @@ class SourceUnavailable(Exception):
 
 
 def public_addresses(host: str) -> list[str]:
-    if host not in {FIXED_HOST, BTMH_HOST, VANG_HOST}:
+    if host not in {FIXED_HOST, BTMH_HOST, VANG_HOST, VCB_HOST}:
         raise SourceUnavailable("host_not_allowed")
     try:
         addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})
@@ -130,6 +133,11 @@ def fetch_spot(api_key: str, timeout: int, allowlist: str) -> bytes:
 def fetch_vang_today(timeout: int, allowlist: str, *, xauusd: bool = False) -> bytes:
     query = {"type": "XAUUSD"} if xauusd else None
     return _fetch(VANG_HOST, VANG_PATH, timeout, allowlist, query=query)
+
+
+def fetch_vcb_fx(timeout: int, allowlist: str, day: date) -> bytes:
+    # VCB answers the rate table in force for the requested Vietnam calendar day.
+    return _fetch(VCB_HOST, VCB_PATH, timeout, allowlist, query={"date": day.isoformat()})
 
 
 def fetch_btmh(timeout: int, allowlist: str, interval_minutes: int) -> bytes:

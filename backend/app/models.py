@@ -142,7 +142,7 @@ class FxSnapshot(SnapshotMixin, Base):
         CheckConstraint("rate > 0 AND rate <= 1000000000000"),
         CheckConstraint("quality_flag IN ('valid','quarantined')"),
         CheckConstraint("reference_type IN ('manual','official','sample')"),
-        CheckConstraint("convention = 'reference_mid'"),
+        CheckConstraint("convention IN ('reference_mid','bank_sell')", name="ck_fx_snapshots_convention"),
         Index("ix_fx_date", "business_date", "quality_flag"),
     )
     rate: Mapped[Decimal] = mapped_column(Numeric(24, 8))
@@ -160,6 +160,8 @@ class DailyReferencePrice(Base):
     quote_snapshot_id: Mapped[int] = mapped_column(ForeignKey("quote_snapshots.id"))
     spot_snapshot_id: Mapped[int | None] = mapped_column(ForeignKey("spot_snapshots.id"))
     fx_snapshot_id: Mapped[int | None] = mapped_column(ForeignKey("fx_snapshots.id"))
+    # Last hourly poll before the close that confirmed the FX rate was still in force.
+    fx_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     selection_method: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 

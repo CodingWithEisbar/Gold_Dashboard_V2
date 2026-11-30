@@ -16,6 +16,9 @@ def main():
     btmh = parser.add_mutually_exclusive_group()
     btmh.add_argument("--license-btmh", action="store_true")
     btmh.add_argument("--revoke-btmh", action="store_true")
+    vcb = parser.add_mutually_exclusive_group()
+    vcb.add_argument("--license-vcb-fx", action="store_true")
+    vcb.add_argument("--revoke-vcb-fx", action="store_true")
     parser.add_argument("--license-note", default="")
     args = parser.parse_args()
     with Session(engine) as session:
@@ -23,6 +26,7 @@ def main():
         approvals = {
             "metals-dev": args.license_metals, "btmh": args.license_btmh, "doji": args.license_doji,
             "sjc": args.license_sjc, "investing-gold": args.license_investing,
+            "vcb-fx": args.license_vcb_fx,
         }
         if any(approvals.values()) and not 10 <= len(args.license_note) <= 1000:
             raise SystemExit("Cần --license-note mô tả quyền thu thập, lưu và hiển thị, không chứa API key")
@@ -35,6 +39,10 @@ def main():
             source = session.get(DataSource, "btmh")
             source.license_status = "unverified"
             source.license_note = "Đã thu hồi xác nhận; dừng thu thập tự động BTMH"
+        if args.revoke_vcb_fx:
+            source = session.get(DataSource, "vcb-fx")
+            source.license_status = "unverified"
+            source.license_note = "Đã thu hồi xác nhận; dừng thu thập tự động tỷ giá Vietcombank"
         session.commit()
 
 

@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.db import engine
 from app.jobs.collect_daily import collect_source
 from app.providers.vang_today import SPOT_SOURCE_ID
+from app.providers.vcb_fx import SOURCE_ID as VCB_FX_SOURCE_ID
 
 
 def main():
@@ -19,6 +20,8 @@ def main():
         "vang-today": settings.vang_today_enabled,
         SPOT_SOURCE_ID: settings.vang_today_enabled,
         "metals-dev": settings.metals_license_confirmed,
+        # Polled hourly so each business date gets the posted rate in force before the 18:00 close.
+        VCB_FX_SOURCE_ID: settings.fx_vcb_enabled and settings.fx_vcb_license_confirmed,
     }
     print(json.dumps({"event": "hourly_worker_started", "sources": [k for k, v in enabled.items() if v]}))
     while True:

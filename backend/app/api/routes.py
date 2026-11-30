@@ -24,7 +24,7 @@ from app.models import (
     QuoteSnapshot,
     SpotSnapshot,
 )
-from app.providers import vang_today
+from app.providers import vang_today, vcb_fx
 from app.repositories.prices import history, hourly_history, observed_on, quote_payload, vn_today
 
 router = APIRouter(prefix="/api/v1")
@@ -173,7 +173,9 @@ def price_history(
         reference_type="daily",
         assumptions=[
             "Giá chốt ngày theo Asia/Ho_Chi_Minh; không carry-forward",
-            "FX reference_mid là tham chiếu, không bảo đảm giao dịch được",
+            "FX ghi rõ convention từng ngày: reference_mid (CSV) hoặc bank_sell (giá bán USD Vietcombank); không bảo đảm giao dịch được",
+            "FX là tỷ giá niêm yết hợp lệ cuối cùng đến 18:00; ngày không có cập nhật (vd Chủ nhật) dùng tỷ giá ngày gần nhất trong giới hạn cấu hình, đánh dấu carried_forward",
+            "Độ lệch giờ FX tính theo lần worker xác nhận tỷ giá gần nhất trước 18:00 (confirmed_at)",
         ],
     )
 
@@ -233,6 +235,14 @@ def premium_statistics(
     )
 
 
+def source_quota(source: DataSource) -> str:
+    if source.license_status == "public_api":
+        return "API công khai · worker kiểm tra mỗi giờ"
+    if source.id == vcb_fx.SOURCE_ID:
+        return "Website Vietcombank · worker kiểm tra mỗi giờ (VCB ghi chú tối đa 1 request/5 phút); cần xác nhận quyền"
+    return "Xem hợp đồng/dashboard nhà cung cấp; chưa có credentials để xác minh"
+
+
 @router.get("/data-sources/status")
 def sources(db: Db):
     result = []
@@ -267,7 +277,7 @@ def sources(db: Db):
                 "last_error_code": source.last_error_code,
                 "next_poll_after": source.next_poll_after,
                 "status": latest_run.status if latest_run else "not_configured",
-                "quota": "API công khai · worker kiểm tra mỗi giờ" if source.license_status == "public_api" else "Xem hợp đồng/dashboard nhà cung cấp; chưa có credentials để xác minh",
+                "quota": source_quota(source),
             }
         )
     return response(result)

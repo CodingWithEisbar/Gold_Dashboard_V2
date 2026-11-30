@@ -23,6 +23,8 @@ class Observation(BaseModel):
     unit: Literal["VND/luong", "USD/troy_oz", "VND/USD"]
     reference_type: Literal["manual", "official", "sample"]
     raw_payload_hash: str
+    # FX only. None means reference_mid (CSV). A bank's posted sell rate is never relabelled as mid.
+    convention: Literal["reference_mid", "bank_sell"] | None = None
 
     @field_validator("provider_timestamp")
     @classmethod
@@ -40,6 +42,10 @@ class Observation(BaseModel):
             raise ValueError("Nguồn Investing Gold chỉ nhận hợp đồng kỳ hạn")
         if self.unit != expected[self.kind]:
             raise ValueError("Sai đơn vị")
+        if self.kind != "fx" and self.convention is not None:
+            raise ValueError("Convention chỉ dùng cho FX")
+        if (self.convention == "bank_sell") != (self.provider_id == "vcb-fx"):
+            raise ValueError("bank_sell chỉ dành cho giá bán Vietcombank; nguồn vcb-fx phải ghi bank_sell")
         if self.kind == "gold":
             validate_quote(self.bid, self.ask)
             if not self.product_id or self.value is not None:

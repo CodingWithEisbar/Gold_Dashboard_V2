@@ -46,7 +46,7 @@ Mục **Giá vàng trong nước** hiển thị 11 mã theo thương hiệu. Gi�
 
 Mục **Giá vàng thế giới** hiển thị giá giao ngay từ [API XAUUSD của Vàng.Today](https://www.vang.today/api/prices?type=XAUUSD), tính bằng USD/ounce troy. Biểu đồ và bảng theo giờ dùng báo giá đã lưu từ API này. Bảng lịch sử trong nước và XAU/USD mặc định hiển thị 7 ngày gần nhất, có thể lọc từ 1 đến 31 ngày. Dữ liệu đã lưu nằm trong PostgreSQL và được giữ qua các lần khởi động lại. Worker giữ thời điểm cập nhật do nguồn cung cấp.
 
-Chuỗi vàng thế giới giao ngay dùng nguồn spot đã cấu hình và tỷ giá USD/VND để tính premium. Dữ liệu kỳ hạn đã lưu vẫn có trong lịch sử chung theo giờ.
+Chuỗi vàng thế giới giao ngay dùng nguồn spot đã cấu hình và tỷ giá USD/VND để tính premium. Tỷ giá lấy từ CSV `manual-fx` (`reference_mid`) hoặc giá bán USD Vietcombank (`vcb-fx`, `bank_sell`, tắt mặc định; đặt `FX_VCB_ENABLED=true`, `FX_VCB_LICENSE_CONFIRMED=true` sau khi duyệt nguồn theo [DATA_SOURCES](docs/DATA_SOURCES.md)). Thiếu tỷ giá cùng ngày thì premium để trống. Dữ liệu kỳ hạn đã lưu vẫn có trong lịch sử chung theo giờ.
 
 ### Nhật ký API Gateway
 

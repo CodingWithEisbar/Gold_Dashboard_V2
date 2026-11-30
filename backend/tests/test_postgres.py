@@ -128,7 +128,7 @@ def test_pg_dump_restore(pg_engine, tmp_path):
     )  # noqa: S603
     with engine.connect() as connection:
         assert connection.execute(text("SELECT COUNT(*) FROM gold_products")).scalar() == 20
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "d304purity"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "d306fxconfirm"
 
 
 def test_pg_btmh_job_uses_nonblocking_source_lock(pg_engine, monkeypatch):
@@ -184,3 +184,42 @@ def test_pg_btmh_job_with_ingestor_permissions_and_restart_idempotency(pg_engine
             connection.rollback()
             connection.execute(text("RESET ROLE"))
             connection.commit()
+
+
+def test_pg_fx_bank_sell_constraint_and_guarded_downgrade(pg_engine):
+    from decimal import Decimal
+
+    from sqlalchemy.exc import IntegrityError
+
+    from app.providers.base import Observation
+
+    engine, cfg = pg_engine
+    settings = Settings(app_env="test", database_url=str(engine.url))
+    stamp = datetime(2026, 11, 24, 1, 30, tzinfo=UTC)
+    with Session(engine) as db:
+        seed_catalog(db)
+        db.get(DataSource, "vcb-fx").license_status = "licensed"
+        obs = Observation(kind="fx", provider_id="vcb-fx", provider_timestamp=stamp, value=Decimal("26030"),
+                          unit="VND/USD", reference_type="official", convention="bank_sell", raw_payload_hash="a" * 64)
+        assert ingest(db, [obs], settings)["inserted"] == 1
+        assert ingest(db, [obs], settings)["duplicates"] == 1
+        db.commit()
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO fx_snapshots (rate, currency, unit, convention, provider_id, source_url, provider_timestamp,"
+            " fetched_at, business_date, timezone, raw_payload_hash, quality_flag, reference_type, created_at)"
+            " VALUES (1, 'VND', 'VND/USD', 'bank_buy', 'vcb-fx', 'u', now(), now(), '2026-11-24',"
+            " 'Asia/Ho_Chi_Minh', 'h', 'valid', 'official', now())"
+        ))
+    with pytest.raises(RuntimeError, match="bank_sell"):
+        command.downgrade(cfg, "d304purity")
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE fx_snapshots RESTART IDENTITY CASCADE"))
+    command.downgrade(cfg, "d304purity")
+    command.upgrade(cfg, "head")
+    with engine.connect() as connection:
+        definitions = connection.scalars(text(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'fx_snapshots'::regclass"
+            " AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%convention%'"
+        )).all()
+    assert len(definitions) == 1 and "bank_sell" in definitions[0]

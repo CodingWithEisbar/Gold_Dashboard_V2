@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.models import DataSource, GoldProduct
-from app.providers import vang_today
+from app.providers import vang_today, vcb_fx
 
 SOURCES = [
     (vang_today.SOURCE_ID, "Vàng.Today", vang_today.SOURCE_URL),
@@ -20,6 +20,7 @@ SOURCES = [
         "FX tham chiếu nhập CSV",
         "https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-tien-ich/Ty-gia",
     ),
+    (vcb_fx.SOURCE_ID, "Vietcombank · USD/VND giá bán (bank_sell)", vcb_fx.SOURCE_URL),
 ]
 PRODUCTS = [
     ("sjc-bar-listed", "sjc", "SJC_1L_10L_1KG", "SJC vàng miếng 1L, 10L, 1kg", "SJC_LISTED"),

@@ -20,6 +20,8 @@ from app.providers.metals_dev import MetalsDevSpotProvider
 from app.providers.safe_http import SourceUnavailable
 from app.providers.sjc import SjcGoldProvider
 from app.providers.vang_today import SPOT_SOURCE_ID, VangTodayGoldProvider, VangTodaySpotProvider
+from app.providers.vcb_fx import SOURCE_ID as VCB_FX_SOURCE_ID
+from app.providers.vcb_fx import VcbFxProvider
 
 PROVIDERS = {
     "vang-today": VangTodayGoldProvider,
@@ -29,10 +31,11 @@ PROVIDERS = {
     "sjc": SjcGoldProvider,
     "investing-gold": InvestingGoldProvider,
     "metals-dev": MetalsDevSpotProvider,
+    VCB_FX_SOURCE_ID: VcbFxProvider,
 }
 # Stable transaction locks serialize each source's HTTP request + write + run accounting.
 ACTIVE_SOURCES = ("vang-today", SPOT_SOURCE_ID, "metals-dev")
-SOURCE_LOCKS = {"vang-today": 74198020, SPOT_SOURCE_ID: 74198021, "investing-gold": 74198019, "sjc": 74198018, "btmh": 74198015, "doji": 74198017, "metals-dev": 74198016}
+SOURCE_LOCKS = {"vang-today": 74198020, SPOT_SOURCE_ID: 74198021, "investing-gold": 74198019, "sjc": 74198018, "btmh": 74198015, "doji": 74198017, "metals-dev": 74198016, VCB_FX_SOURCE_ID: 74198022}
 
 
 def collect_source(
@@ -83,8 +86,7 @@ def collect_source(
         counts = ingest(session, observations, settings, now=now or datetime.now(UTC))
         days = {obs.provider_timestamp.astimezone(VN).date() for obs in observations}
         days.add(started_at.astimezone(VN).date())
-        for day in sorted(days):
-            reconcile_day(session, day, settings)
+        # Record the run first: a successful FX poll is the hourly confirmation used by the close.
         if counts["quarantined"]:
             record_run(
                 session,
@@ -94,9 +96,14 @@ def collect_source(
                 error_code="price_jump_requires_review",
                 started_at=started_at,
             )
+        else:
+            record_run(session, source_id, "success", counts=counts, started_at=started_at)
+        session.flush()
+        for day in sorted(days):
+            reconcile_day(session, day, settings)
+        if counts["quarantined"]:
             session.commit()
             return {**result, "status": "quarantined", "error_code": "price_jump_requires_review", **counts}
-        record_run(session, source_id, "success", counts=counts, started_at=started_at)
         source.next_poll_after = None
         session.commit()
         return {
@@ -128,18 +135,24 @@ def run_collection(session: Session, settings: Settings, source_id: str = "all")
     seed_catalog(session)
     session.commit()
     results = []
+    selected_sources = (source_id,)
     if source_id == "all":
-        record_run(session, "manual-fx", "source_unavailable", error_code="use_licensed_csv")
-        results.append({"provider_id": "manual-fx", "status": "source_unavailable", "action": "import_csv"})
-        session.commit()
-    for selected in ACTIVE_SOURCES if source_id == "all" else (source_id,):
+        selected_sources = ACTIVE_SOURCES
+        if settings.fx_vcb_enabled:
+            # Automatic FX replaces the "import a CSV" reminder only when the operator enabled it.
+            selected_sources += (VCB_FX_SOURCE_ID,)
+        else:
+            record_run(session, "manual-fx", "source_unavailable", error_code="use_licensed_csv")
+            results.append({"provider_id": "manual-fx", "status": "source_unavailable", "action": "import_csv"})
+            session.commit()
+    for selected in selected_sources:
         results.append(collect_source(session, selected, settings))
     if any(
         item["status"] in ("source_unavailable", "quarantined") and item.get("action") != "import_csv"
         for item in results
     ):
         return results, 2
-    return results, 3 if source_id == "all" else 0
+    return results, 3 if any(item.get("action") == "import_csv" for item in results) else 0
 
 
 def main() -> None:

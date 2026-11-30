@@ -89,7 +89,10 @@ services:
       BTMH_CONVENTIONS_CONFIRMED: ${BTMH_CONVENTIONS_CONFIRMED:-false}
       BTMH_MIN_INTERVAL_MINUTES: ${BTMH_MIN_INTERVAL_MINUTES:-30}
       BTMH_MAX_AGE_HOURS: ${BTMH_MAX_AGE_HOURS:-24}
-      SOURCE_ALLOWLIST: ${SOURCE_ALLOWLIST:-api.metals.dev,baotinmanhhai.vn,www.vang.today}
+      FX_VCB_ENABLED: ${FX_VCB_ENABLED:-false}
+      FX_VCB_LICENSE_CONFIRMED: ${FX_VCB_LICENSE_CONFIRMED:-false}
+      FX_MAX_CARRY_DAYS: ${FX_MAX_CARRY_DAYS:-7}
+      SOURCE_ALLOWLIST: ${SOURCE_ALLOWLIST:-api.metals.dev,baotinmanhhai.vn,www.vang.today,www.vietcombank.com.vn}
       REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-10}
     secrets: [db_ingestor_password]
     # Dokploy Compose Jobs exec into a running container. This process does no scheduling.

@@ -74,7 +74,9 @@ def history(session: Session, product: GoldProduct, start: date, end: date, sett
                 )
             )
             if eligible:
-                timestamps = [quote.provider_timestamp, spot.provider_timestamp, fx.provider_timestamp]
+                # A posted FX rate counts from its latest hourly confirmation, when one exists.
+                fx_time = row.fx_confirmed_at or fx.provider_timestamp
+                timestamps = [quote.provider_timestamp, spot.provider_timestamp, fx_time]
                 skew_seconds = int((max(timestamps) - min(timestamps)).total_seconds())
                 payload["premium"] = premium(quote.bid, quote.ask, spot.price, fx.rate)
                 payload["premium_status"] = (
@@ -96,6 +98,9 @@ def history(session: Session, product: GoldProduct, start: date, end: date, sett
                     "value": fx.rate,
                     "source": fx.provider_id,
                     "observed_at": fx.provider_timestamp,
+                    "confirmed_at": row.fx_confirmed_at,
+                    "rate_date": fx.business_date,
+                    "carried_forward": fx.business_date != day,
                     "unit": fx.unit,
                     "convention": fx.convention,
                     "reference_type": fx.reference_type,

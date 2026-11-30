@@ -27,7 +27,11 @@ class Settings(BaseSettings):
     btmh_conventions_confirmed: bool = False
     btmh_min_interval_minutes: int = Field(default=30, ge=15, le=1440)
     btmh_max_age_hours: int = Field(default=24, ge=1, le=168)
-    source_allowlist: str = "api.metals.dev,baotinmanhhai.vn,www.vang.today"
+    fx_vcb_enabled: bool = False
+    fx_vcb_license_confirmed: bool = False
+    # Days a posted FX rate may be reused when a day has none (e.g. Sunday). 0 disables carrying.
+    fx_max_carry_days: int = Field(default=7, ge=0, le=14)
+    source_allowlist: str = "api.metals.dev,baotinmanhhai.vn,www.vang.today,www.vietcombank.com.vn"
     request_timeout_seconds: int = Field(default=10, ge=1, le=30)
     daily_close_hour: int = Field(default=18, ge=0, le=23)
     daily_max_lag_minutes: int = Field(default=120, ge=1, le=1440)

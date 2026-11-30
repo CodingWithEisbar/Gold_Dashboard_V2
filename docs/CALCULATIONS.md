@@ -22,7 +22,7 @@ future_ask = future_world * (1 + future_premium_pct / 100)
 future_bid = future_ask - future_spread
 ```
 
-Mua là **ask của cửa hàng**, bán là **bid của cửa hàng**, cùng provider/product/region, đúng ngày. Không carry-forward. Có thể nhập manual_entry_ask mà không tạo quote giả. Ngày bán mặc định là business_date của snapshot mới nhất; nếu ngày đó không có daily reference hợp lệ thì trả missing, không lùi ngày trong im lặng. Fees/tax mặc định 0, không giả định thuế suất pháp lý.
+Mua là **ask của cửa hàng**, bán là **bid của cửa hàng**, cùng provider/product/region, đúng ngày. Không carry-forward giá vàng/spot. Riêng tỷ giá USD/VND niêm yết được dùng lại tối đa `FX_MAX_CARRY_DAYS` ngày khi một ngày không có cập nhật (vd Chủ nhật), luôn gắn `carried_forward` trong API; công thức premium không đổi. Có thể nhập manual_entry_ask mà không tạo quote giả. Ngày bán mặc định là business_date của snapshot mới nhất; nếu ngày đó không có daily reference hợp lệ thì trả missing, không lùi ngày trong im lặng. Fees/tax mặc định 0, không giả định thuế suất pháp lý.
 
 Kịch bản luôn là `SCENARIO, NOT OBSERVED PRICE`, người dùng nhập world reference/ask/spread. Tỷ giá giữ nguyên trong world reference; thay đổi premium đối nghịch giá thế giới được xem qua các kịch bản độc lập, chưa có mô hình quy kết nhân quả/hồi quy. Không trình bày tác động spot và FX như một kết quả đã được tách chính xác.
 

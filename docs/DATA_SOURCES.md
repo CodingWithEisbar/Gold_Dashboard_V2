@@ -11,15 +11,35 @@ Khảo sát ban đầu **06/11/2026, Asia/Ho_Chi_Minh**; bổ sung Bảo Tín M�
 | DOJI | Bảng hiển thị bằng JavaScript, mua/bán nghìn VND/chỉ | Chưa xác minh | Có | Adapter local theo giờ, ghi giờ đọc bảng; chờ xác nhận quyền |
 | Investing.com Gold Futures | Bảng theo hợp đồng GC, USD/troy oz | Chưa tích hợp backfill | Có, kèm mã hợp đồng | Adapter local theo giờ, chờ quyền bằng văn bản |
 | PNJ | Trang JS công khai; chưa xác minh API được cấp phép | Chưa xác minh | Có, nếu được quyền | BLOCKED tự động |
-| Vietcombank | Trang niêm yết; chưa xác minh quyền tự động | Chưa xác minh | Có, phải ghi đúng convention | BLOCKED tự động |
+| Vietcombank USD/VND (`vcb-fx`) | JSON website `www.vietcombank.com.vn/api/exchangerates?date=`, mua tiền mặt/chuyển khoản/bán, VND/USD, `UpdatedDate` +07:00 | Cùng endpoint theo ngày, chưa tích hợp backfill | Có, phải ghi đúng convention | Adapter giá **bán** (`bank_sell`), tắt mặc định; cần xác nhận quyền + catalog |
 | Metals.Dev spot | Adapter endpoint được tài liệu hóa, tắt mặc định | Timeseries có tài liệu, chưa tích hợp backfill | Có | Cần subscription, key và xác nhận quyền |
-| FX reference_mid | Chưa chọn API có contract/đơn vị đã kiểm chứng | Chưa xác minh | Có | manual-fx |
+| FX reference_mid | Chưa chọn API có contract/đơn vị đã kiểm chứng | Chưa xác minh | Có | manual-fx, ưu tiên trước `vcb-fx` khi cùng ngày |
 | GiaVangVietNam.com | Có hướng dẫn widget; chưa xác minh API JSON được cấp phép | Có trang biểu đồ, chưa có historical API được xác minh | Chỉ khi có quyền | Chưa bật ingestion; [khảo sát chi tiết](SOURCE_RESEARCH_GIAVANGVIETNAM.md) |
 | Bảo Tín Mạnh Hải | Adapter HTTP HTML Kim Gia Bảo 24K đã triển khai, tắt mặc định; chưa có xác nhận quyền của operator | Có biểu đồ/nhãn Export Excel, chưa xác minh tải và quyền backfill | Có, catalog BTMH riêng; yêu cầu quyền và chuẩn hóa đúng | Cần xác nhận quyền/đơn vị/timezone; [job VPS](BTMH_VPS_JOB.md), [khảo sát](SOURCE_RESEARCH_BAOTINMANHHAI.md) |
 
 SJC [giá niêm yết](https://www.sjc.com.vn/gia-vang-online), PNJ [trang giá](https://giavang.pnj.com.vn/) truy cập được; PNJ chỉ trả shell JS qua công cụ đọc. Thử đọc robots tại ba host qua web tool không thành công. Không suy ra “được phép” hoặc “bị cấm” từ lỗi này. Không thử endpoint ẩn, CAPTCHA hoặc bot bypass. Các nguồn tự động cần xác nhận quyền trong catalog. Cấu hình local và quy tắc thời gian được mô tả ở [README](../README.md#giá-vàng-theo-giờ-trên-local).
 
-Vietcombank [trang tỷ giá](https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-tien-ich/Ty-gia) phân biệt mua tiền mặt, chuyển khoản, bán. MVP chỉ nhận **reference_mid** qua CSV; không đổi tên tỷ giá bán VCB thành mid. Nếu cần bank_sell phải bổ sung convention/series, migration và kiểm thử trước khi dùng.
+Vietcombank [trang tỷ giá](https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-tien-ich/Ty-gia) phân biệt mua tiền mặt, chuyển khoản, bán. CSV `manual-fx` chỉ nhận **reference_mid**. Tỷ giá bán VCB được lưu thành series riêng `vcb-fx` với convention **`bank_sell`** (migration `d305fxconv`); không bao giờ đổi tên thành mid. Model chặn `bank_sell` ở nguồn khác và chặn `vcb-fx` ghi convention khác.
+
+## Tỷ giá USD/VND tự động · Vietcombank (`vcb-fx`)
+
+Khảo sát **01/12/2026**: `GET https://www.vietcombank.com.vn/api/exchangerates?date=YYYY-MM-DD` trả JSON `{Date, UpdatedDate, Data:[{currencyCode, cash, transfer, sell}]}`; số là chuỗi thập phân không dấu phân cách, `UpdatedDate` có offset `+07:00`. Không cần key. robots.txt `Allow: /`, nhưng đây là API nội bộ của website, **không có tài liệu hay điều khoản API công bố**; feed XML cũ của VCB ghi chú tối đa 1 request/5 phút. robots.txt không phải giấy phép: operator phải tự xác nhận quyền lưu/hiển thị.
+
+- Giá trị lưu: trường `sell` của USD = số VND trả để mua 1 USD từ VCB. Không phải tỷ giá trung tâm NHNN hay mid-market. `cash`/`transfer` chỉ dùng để kiểm tra thứ tự cash ≤ transfer ≤ sell.
+- `provider_timestamp` = `UpdatedDate` (bắt buộc +07:00). Worker gửi `date` = ngày hiện tại giờ Việt Nam. Hash = SHA-256 của `VCB|USD|UpdatedDate|sell|VND/USD|bank_sell`; cùng `UpdatedDate` và giá thì là duplicate, không tạo bản ghi mới.
+- Từ chối: schema đổi, số có dấu phẩy/âm/NaN/exponent, ngoài 1.000–1.000.000 VND/USD (đổi scale), thiếu/trùng USD, timestamp naive hoặc khác +07:00 (`provider_schema_changed`); timestamp tương lai (`provider_timestamp_in_future`); cũ hơn 7 ngày (`provider_stale`). Biến động >20% bị quarantine như các series khác.
+- Chọn FX cho giá chốt ngày: snapshot FX hợp lệ **cuối cùng có giờ ≤ 18:00 cùng business_date**, không giới hạn 120 phút (tỷ giá niêm yết có hiệu lực tới lần cập nhật sau). Thứ tự cùng ngày: `manual-fx/reference_mid` rồi `vcb-fx/bank_sell`.
+- Ngày không có cập nhật (thường Chủ nhật): dùng tỷ giá hợp lệ **gần nhất** của tối đa `FX_MAX_CARRY_DAYS` ngày trước (mặc định 7, `0` = chỉ cùng ngày). API trả `fx.rate_date` và `fx.carried_forward: true`. Tỷ giá công bố sau 18:00 không bao giờ được dùng cho ngày đó. Chỉ FX được lùi ngày; giá vàng và spot vẫn phải cùng ngày.
+- Độ lệch giờ: mỗi lần worker hỏi VCB thành công là một lần xác nhận tỷ giá còn hiệu lực. `fx.confirmed_at` = lần xác nhận gần nhất trong khoảng từ `UpdatedDate` tới 18:00 của ngày chốt; `timestamp_skew_seconds` dùng thời điểm này (hoặc `UpdatedDate` nếu chưa có lần xác nhận). `fx.observed_at` vẫn là `UpdatedDate` gốc của VCB. Không tạo bản ghi tỷ giá trùng; lần import CSV không được tính là xác nhận. Chênh giờ >30 phút với giá vàng/spot thì premium là `indicative_daily`.
+- Chưa xác minh: `UpdatedDate` trong ngày có phản ánh giờ cập nhật thật hay không (khi tra ngày cũ VCB trả 23:00). Theo dõi `fx.observed_at` sau khi bật; nếu VCB đóng dấu giờ sau 18:00 cho ngày hiện tại, job báo `provider_timestamp_in_future` và không ghi số.
+
+Bật sau khi đã xác nhận quyền:
+
+```bash
+docker compose exec worker python -m app.jobs.catalog --license-vcb-fx --license-note "Xác nhận quyền lưu/hiển thị tỷ giá bán USD Vietcombank cho dashboard nội bộ"
+```
+
+Đặt `FX_VCB_ENABLED=true`, `FX_VCB_LICENSE_CONFIRMED=true`, thêm `www.vietcombank.com.vn` vào `SOURCE_ALLOWLIST`, redeploy worker. Thu hồi: `--revoke-vcb-fx` và đặt lại hai biến `false`. Spot cho premium theo thứ tự `manual-spot`, `metals-dev`, `vang-today-xauusd`.
 
 [Metals.Dev docs](https://www.metals.dev/docs) mô tả endpoint spot với USD/toz, price và timestamp. Adapter chỉ đọc spot gold, kiểm tra currency/unit/metal/schema, giữ Decimal và hash. [Terms](https://www.metals.dev/policy/terms) cho phép hiển thị rates trên website khi subscription còn hiệu lực, hạn chế bán lại/tạo API cạnh tranh. Người vận hành phải xác nhận quyền lưu dài hạn và việc API dashboard có phù hợp hợp đồng; không tự hiểu một API key là quyền sử dụng vô hạn.
 
