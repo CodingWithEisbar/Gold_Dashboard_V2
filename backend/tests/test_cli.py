@@ -10,7 +10,14 @@ from sqlalchemy import create_engine, text
 def test_real_admin_cli_import_duplicate_and_unavailable_job(tmp_path):
     backend = Path(__file__).parents[1]
     root = backend.parent
-    environment = dict(os.environ, APP_ENV="test", DATABASE_URL=f"sqlite:///{tmp_path / 'cli.db'}")
+    # Block every provider host: the job must report source_unavailable whether or not the runner has internet.
+    environment = dict(
+        os.environ,
+        APP_ENV="test",
+        DATABASE_URL=f"sqlite:///{tmp_path / 'cli.db'}",
+        SOURCE_ALLOWLIST="blocked.invalid",
+        FX_VCB_ENABLED="false",
+    )
 
     def run(*args):
         return subprocess.run(
