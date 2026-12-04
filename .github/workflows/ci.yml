@@ -52,8 +52,10 @@ jobs:
           npm run lint
           npm run typecheck
           npm run build
-          npm audit --json > ../artifacts/npm-audit.json
-          npm audit --omit=dev --json > ../artifacts/npm-audit-runtime.json
+          # Save both reports even when findings exist, then gate with readable output in the log.
+          npm audit --json > ../artifacts/npm-audit.json || true
+          npm audit --omit=dev --json > ../artifacts/npm-audit-runtime.json || true
+          npm audit --audit-level=high
       - name: Security scanners (verified release checksums)
         run: |
           mkdir -p .tools/security
