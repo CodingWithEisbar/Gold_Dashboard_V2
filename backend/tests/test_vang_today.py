@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -31,7 +32,8 @@ def test_public_feed_keeps_market_time_brand_unit_and_duplicates(db, settings, m
     assert quote.product_id == "vang-today-dohnl" and quote.provider_timestamp == NOW
     assert quote.bid == 120000000 and quote.ask == 123000000 and quote.unit == "VND/luong"
     assert quote.source_url == "https://www.vang.today/api/prices"
-    assert db.get(GoldProduct, quote.product_id).purity is None
+    assert db.get(GoldProduct, quote.product_id).purity == Decimal("0.9999")
+    assert db.get(GoldProduct, "vang-today-dojinhtv").purity is None
 
 
 @pytest.mark.parametrize("change", [{"currency": "USD"}, {"buy": True}, {"sell": 0}, {"buy": 124000000}])

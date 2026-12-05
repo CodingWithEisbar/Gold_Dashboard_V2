@@ -13,19 +13,20 @@ SOURCE_ID = "vang-today"
 SOURCE_URL = "https://www.vang.today/api/prices"
 SPOT_SOURCE_ID = "vang-today-xauusd"
 SPOT_SOURCE_URL = SOURCE_URL + "?type=XAUUSD"
-# Product name, issuer, market and fineness (only when identified by the feed).
+# Product name, issuer, market and fineness. SJC bar quotes (incl. DOJI HN/HCM, confirmed by the
+# owner) are 99.99% fine; jewellery and branded 24K lines stay unknown (None) until verified.
 PRODUCTS = {
     "SJL1L10": ("SJC 9999", "SJC", "Việt Nam", "0.9999"),
     "SJ9999": ("Nhẫn SJC", "SJC", "Việt Nam", "0.9999"),
-    "DOHNL": ("DOJI Hà Nội", "DOJI", "Hà Nội", None),
-    "DOHCML": ("DOJI HCM", "DOJI", "TP.HCM", None),
+    "DOHNL": ("DOJI Hà Nội", "DOJI", "Hà Nội", "0.9999"),
+    "DOHCML": ("DOJI HCM", "DOJI", "TP.HCM", "0.9999"),
     "DOJINHTV": ("DOJI nữ trang", "DOJI", "Việt Nam", None),
-    "BTSJC": ("Bảo Tín SJC", "Bảo Tín Minh Châu", "Việt Nam", None),
+    "BTSJC": ("Bảo Tín SJC", "Bảo Tín Minh Châu", "Việt Nam", "0.9999"),
     "BT9999NTT": ("Bảo Tín 9999", "Bảo Tín Minh Châu", "Việt Nam", "0.9999"),
     "PQHNVM": ("PNJ Hà Nội", "PNJ", "Hà Nội", None),
     "PQHN24NTT": ("PNJ 24K", "PNJ", "Việt Nam", None),
-    "VNGSJC": ("VN Gold SJC", "VN Gold", "Việt Nam", None),
-    "VIETTINMSJC": ("Viettin SJC", "Viettin", "Việt Nam", None),
+    "VNGSJC": ("VN Gold SJC", "VN Gold", "Việt Nam", "0.9999"),
+    "VIETTINMSJC": ("Viettin SJC", "Viettin", "Việt Nam", "0.9999"),
 }
 
 
