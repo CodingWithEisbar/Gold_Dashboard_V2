@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Premium · Use Case Diagram</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2b; --card:#131e31; --card-h:#1a2740; --line:#24324c;
+    --text:#e6ebf4; --muted:#8a97ad; --gold:#e3b04b; --gold-soft:rgba(227,176,75,.14);
+    --blue:#5aa9e6; --green:#7bd389; --violet:#b39ddb; --edge:#6a7fa3;
+    --pkgA:rgba(90,169,230,.06); --pkgB:rgba(123,211,137,.06); --pkgC:rgba(179,157,219,.07);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:var(--gold)}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 20px;
+    border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:20}
+  header h1{font-size:15px;margin:0;letter-spacing:.3px}
+  header h1 span{color:var(--gold)}
+  header .meta{color:var(--muted);font-size:12px}
+  .toolbar{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .toolbar button,.toolbar label{background:var(--card);color:var(--text);border:1px solid var(--line);
+    border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer;user-select:none}
+  .toolbar button:hover,.toolbar label:hover{border-color:var(--gold)}
+  .toolbar input{accent-color:var(--gold);vertical-align:-2px;margin-right:4px}
+  #zoomv{color:var(--muted);min-width:44px;text-align:center}
+  .layout{display:grid;grid-template-columns:1fr 360px;height:calc(100vh - 57px)}
+  #viewport{overflow:auto;position:relative;border-right:1px solid var(--line)}
+  #diagram{display:block}
+  aside{overflow:auto;background:var(--panel);padding:16px 18px}
+  aside h2{font-size:14px;margin:0 0 2px}
+  aside .code{color:var(--gold);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+  aside .kind{display:inline-block;font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);
+    border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:6px 0 10px}
+  aside p{margin:6px 0;color:#c8d1e0}
+  aside h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:14px 0 4px}
+  aside ul{margin:0;padding-left:18px;color:#c8d1e0}
+  aside li{margin:3px 0}
+  aside .chip{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;
+    padding:1px 9px;margin:2px 4px 2px 0;font-size:11.5px;cursor:pointer}
+  aside .chip:hover{border-color:var(--gold)}
+  aside .hint{color:var(--muted);font-size:12px}
+  /* SVG */
+  svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--text)}
+  .boundary{fill:rgba(17,26,43,.55);stroke:var(--gold);stroke-width:1.5}
+  .boundary-t{font-size:15px;font-weight:700;fill:var(--gold)}
+  .pkg rect{stroke-width:1;stroke-dasharray:5 4}
+  .pkg .pt{font-size:12px;font-weight:600;letter-spacing:.3px}
+  .pkg.A rect{fill:var(--pkgA);stroke:rgba(90,169,230,.45)} .pkg.A .pt{fill:var(--blue)}
+  .pkg.B rect{fill:var(--pkgB);stroke:rgba(123,211,137,.45)} .pkg.B .pt{fill:var(--green)}
+  .pkg.C rect{fill:var(--pkgC);stroke:rgba(179,157,219,.5)} .pkg.C .pt{fill:var(--violet)}
+  .node{cursor:pointer}
+  .uc ellipse{fill:var(--card);stroke:#3a4d70;stroke-width:1.4;transition:stroke .15s,fill .15s}
+  .uc.primary ellipse{stroke:#55709c}
+  .uc.inc ellipse{fill:#0f1828;stroke-dasharray:4 3}
+  .uc text{font-size:12.5px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .uc .cd{font-size:9.5px;fill:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .actor .fig{stroke:var(--text);stroke-width:1.8;fill:none}
+  .actor .head{fill:var(--bg)}
+  .actor text{text-anchor:middle;font-size:12.5px;font-weight:600}
+  .actor .sub{font-size:10.5px;font-weight:400;fill:var(--muted)}
+  .sys rect{fill:var(--card);stroke:#55709c;stroke-width:1.4}
+  .sys text{text-anchor:middle;font-size:12.5px;font-weight:600}
+  .sys .st{font-size:10px;font-weight:400;fill:var(--muted);font-style:italic}
+  .sys .sub{font-size:10.5px;font-weight:400;fill:var(--muted)}
+  .edge path{fill:none;stroke:var(--edge);stroke-width:1.4;transition:stroke .15s,opacity .15s}
+  .edge.include path,.edge.extend path{stroke-dasharray:6 4}
+  .edge text{font-size:10.5px;fill:var(--muted);text-anchor:middle;dominant-baseline:central;
+    paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+  .edge.include text{fill:#9fc6ea} .edge.extend text{fill:#e6c27d}
+  svg.focus .edge,svg.focus .node{opacity:.15}
+  svg.focus .edge.hi,svg.focus .node.hi{opacity:1}
+  .edge.hi path{stroke:var(--gold);stroke-width:2.2}
+  .node.hi ellipse,.node.hi rect{stroke:var(--gold)}
+  .node.sel ellipse,.node.sel rect{stroke:var(--gold);stroke-width:2.6;fill:#1d2a44}
+  .actor.sel .fig{stroke:var(--gold)}
+  .node rect.hit,.node.hi rect.hit,.node.sel rect.hit{stroke:none;fill:transparent}
+  .pkg.hidden{display:none}
+  /* Catalog */
+  section.catalog{padding:24px 20px 40px;border-top:1px solid var(--line)}
+  section.catalog h2{font-size:15px;margin:0 0 4px}
+  section.catalog .muted{color:var(--muted);margin:0 0 12px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;background:var(--panel);position:sticky;top:57px}
+  tr:hover td{background:var(--gold-soft)}
+  td.c{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--gold);white-space:nowrap}
+  td .tag{display:inline-block;font-size:10.5px;border-radius:4px;padding:0 6px;border:1px solid var(--line);color:var(--muted)}
+  #tip{position:fixed;pointer-events:none;background:#0f1828;border:1px solid var(--gold);color:var(--text);
+    padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:50;max-width:340px}
+  @media (max-width:1000px){.layout{grid-template-columns:1fr;height:auto}#viewport{height:70vh}}
+  @media print{header,aside{display:none}.layout{display:block;height:auto}#viewport{overflow:visible}th{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Gold Premium · <span>Use Case Diagram</span></h1>
+  <div class="meta">UML 2.5 · tổng hợp từ <code>docs/*.md</code> · 3 nhóm chức năng, 6 tác nhân</div>
+  <div class="toolbar">
+    <label><input type="checkbox" data-pkg="A" checked>Tra cứu &amp; phân tích</label>
+    <label><input type="checkbox" data-pkg="B" checked>Thu thập dữ liệu</label>
+    <label><input type="checkbox" data-pkg="C" checked>Quản trị &amp; vận hành</label>
+    <button id="zo" title="Thu nhỏ">−</button><span id="zoomv">100%</span><button id="zi" title="Phóng to">+</button>
+    <button id="fit">Vừa màn hình</button>
+    <button id="dl" title="Tải sơ đồ dạng SVG">Tải SVG</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div id="viewport"><svg id="diagram" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <aside id="panel"></aside>
+</div>
+
+<section class="catalog">
+  <h2>Danh mục use case</h2>
+  <p class="muted">Bấm vào một dòng để xem trên sơ đồ. Cột “Kỹ thuật” là endpoint (<code>/api/v1/…</code>) hoặc lệnh CLI trong service <code>worker</code>.</p>
+  <table><thead><tr><th>Mã</th><th>Use case</th><th>Nhóm</th><th>Tác nhân</th><th>Quan hệ</th><th>Kỹ thuật</th><th>Tài liệu</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<div id="tip"></div>
+
+<script>
+const W = 1490, H = 1270;
+const PKG = {
+  A: {label: 'A · Tra cứu & phân tích (Vue SPA, API chỉ đọc)', x: 285, y: 60, w: 960, h: 535},
+  B: {label: 'B · Thu thập & kiểm định dữ liệu (worker)', x: 285, y: 612, w: 960, h: 280},
+  C: {label: 'C · Quản trị & vận hành (CLI nội bộ, Dokploy)', x: 285, y: 910, w: 960, h: 320},
+};
+
+/* ---------- Tác nhân ---------- */
+const ACTORS = [
+  {id: 'viewer', kind: 'human', x: 80, y: 320, label: 'Người xem', sub: 'Nhà đầu tư',
+   desc: 'Truy cập Vue SPA qua HTTPS (Traefik → Nginx → FastAPI). Không đăng nhập: MVP không có tài khoản hay PII. Chỉ đọc dữ liệu và yêu cầu backend tính toán; không có endpoint public nào ghi giá, upload file hay fetch URL.',
+   docs: ['ARCHITECTURE.md', 'SECURITY_THREAT_MODEL.md']},
+  {id: 'operator', kind: 'human', x: 80, y: 1050, label: 'Người vận hành', sub: 'Operator',
+   desc: 'Quản trị qua CLI nội bộ (Dokploy Terminal hoặc docker compose exec), không có admin UI public. Kế thừa mọi use case của Người xem (quan hệ tổng quát hóa).',
+   docs: ['OPERATIONS_RUNBOOK.md', 'DOKPLOY_DEPLOYMENT.md']},
+  {id: 'scheduler', kind: 'system', x: 178, y: 668, w: 118, h: 76, st: '«hệ thống»', label: 'Dokploy', label2: 'Schedule Job',
+   desc: 'Chạy job trong service worker theo cron (ví dụ collect-btmh: */30 1-11 * * * nếu scheduler theo UTC). FastAPI không chạy scheduler. Backup cũng được đặt lịch bằng một Compose Job riêng (xem UC17).',
+   docs: ['BTMH_VPS_JOB.md', 'BACKUP_RESTORE.md']},
+  {id: 'spotfx', kind: 'system', x: 1380, y: 500, w: 180, h: 72, st: '«hệ thống ngoài»', label: 'Nguồn spot & tỷ giá', sub: 'Metals.Dev · Vietcombank',
+   desc: 'Spot XAU/USD (thứ tự ưu tiên: manual-spot, metals-dev, vang-today-xauusd) và USD/VND (manual-fx reference_mid, rồi vcb-fx bank_sell). Tất cả tắt mặc định, chỉ bật khi đã xác nhận quyền trong catalog và cấu hình.',
+   docs: ['DATA_SOURCES.md']},
+  {id: 'goldsrc', kind: 'system', x: 1380, y: 655, w: 180, h: 72, st: '«hệ thống ngoài»', label: 'Nguồn giá vàng', sub: 'Vàng.Today · SJC · DOJI · BTMH',
+   desc: 'Vàng.Today (11 mã trong nước, kèm XAU/USD), SJC, DOJI, Bảo Tín Mạnh Hải (Kim Gia Bảo 24K), Investing.com. Khả năng xem trang không đồng nghĩa với quyền thu thập; robots.txt không phải giấy phép.',
+   docs: ['DATA_SOURCES.md', 'SOURCE_RESEARCH_BAOTINMANHHAI.md', 'SOURCE_RESEARCH_GIAVANGVIETNAM.md']},
+  {id: 's3', kind: 'system', x: 1380, y: 1170, w: 180, h: 72, st: '«hệ thống ngoài»', label: 'AWS S3 + KMS', sub: 'bucket private, SSE-KMS',
+   desc: 'Lưu bản dump và hash. Role backup chỉ có PutObject vào prefix gold/; role restore tách riêng (GetObject/Decrypt). Lifecycle 35 ngày. Chưa kiểm thử với tài khoản thật.',
+   docs: ['BACKUP_RESTORE.md']},
+];
+
+/* ---------- Use case ---------- */
+const UCS = [
+  // A
+  {id: 'UC01', pkg: 'A', L: 360, y: 100, label: 'Xem báo giá mới nhất',
+   desc: 'Màn “Tổng quan”: thẻ giá ask/bid mới nhất của từng sản phẩm, kèm nguồn và chất lượng. Khi chưa có dữ liệu, giao diện báo thiếu thay vì hiện số giả.',
+   tech: 'GET /quotes/latest, /catalog/products', docs: ['IMPLEMENTATION_STATUS.md']},
+  {id: 'UC02', pkg: 'A', L: 360, y: 145, label: 'Xem giá trong nước theo thương hiệu',
+   desc: 'Bảng giá mua vào, bán ra và chênh lệch theo thương hiệu (SJC, DOJI, Bảo Tín…), lấy qua Vàng.Today.',
+   tech: 'GET /quotes/latest, /data-sources/status', docs: ['DATA_SOURCES.md']},
+  {id: 'UC03', pkg: 'A', L: 360, y: 190, label: 'Xem giá thế giới XAU/USD',
+   desc: 'Giá vàng giao ngay theo USD/troy oz.', tech: 'GET /prices/world/latest', docs: ['DATA_SOURCES.md']},
+  {id: 'UC04', pkg: 'A', L: 360, y: 235, label: 'Xem lịch sử giá theo giờ',
+   desc: 'Biểu đồ theo giờ cho giá trong nước và XAU/USD.', tech: 'GET /prices/hourly', docs: ['DATA_SOURCES.md']},
+  {id: 'UC05', pkg: 'A', L: 360, y: 280, label: 'Xem diễn biến giá theo ngày',
+   desc: 'Chọn sản phẩm, ngày kết thúc và khoảng 7/30/90/365 ngày (tối đa 366). Ngày thiếu báo giá để trống; giá vàng không lấy từ ngày trước. So sánh ask/bid với giá thế giới quy đổi.',
+   tech: 'GET /prices/history', docs: ['ARCHITECTURE.md', 'CALCULATIONS.md']},
+  {id: 'UC06', pkg: 'A', L: 360, y: 325, label: 'Phân tích premium',
+   desc: 'Premium theo thời gian, median trong kỳ và percentile báo giá cuối kỳ. Chỉ tính cho sản phẩm purity 0.9999; nếu lệch timestamp quá 30 phút thì gắn indicative_daily. Không công bố premium khi thiếu spot, FX hoặc quote 9999.',
+   tech: 'GET /premiums/history, /premiums/statistics', docs: ['ARCHITECTURE.md', 'DATA_SOURCES.md']},
+  {id: 'UC07', pkg: 'A', L: 360, y: 370, label: 'Mô phỏng giao dịch lịch sử',
+   desc: 'Màn “Mô phỏng lịch sử”: chọn sản phẩm/vùng, ngày mua và ngày bán (mặc định là ngày có báo giá mới nhất), khối lượng theo lượng hoặc chỉ. Mua theo ask, bán theo bid của cùng cửa hàng. Backtest tối đa 366 ngày, không nội suy.',
+   tech: 'POST /simulations/historical', docs: ['CALCULATIONS.md']},
+  {id: 'UC08', pkg: 'A', L: 360, y: 415, label: 'Chạy kịch bản tương lai',
+   desc: 'Màn “Phòng kịch bản”, luôn gắn nhãn SCENARIO, NOT OBSERVED PRICE. Người dùng nhập ask, giá thế giới quy đổi, spread, % thay đổi giá thế giới và premium tương lai cho từng kịch bản. Đây không phải dự báo.',
+   tech: 'POST /simulations/scenario', docs: ['CALCULATIONS.md']},
+  {id: 'UC09', pkg: 'A', L: 360, y: 460, label: 'Xuất dữ liệu giá ra CSV',
+   desc: 'Tải lịch sử giá dạng CSV. Escape các ký tự =+-@ ở đầu ô (kể cả sau khoảng trắng) và tab/CR/LF để giảm nguy cơ formula injection.',
+   tech: 'GET /prices/export.csv', docs: ['SECURITY_THREAT_MODEL.md']},
+  {id: 'UC10', pkg: 'A', L: 360, y: 505, label: 'Xem trạng thái nguồn & lượt thu thập',
+   desc: 'Màn “Dữ liệu & nguồn”: quyền trong catalog, latest_observed_at, next_poll_after (Retry-After), lỗi của nguồn và lịch sử ingestion run.',
+   tech: 'GET /data-sources/status, /ingestion-runs', docs: ['BTMH_VPS_JOB.md', 'OPERATIONS_RUNBOOK.md']},
+  {id: 'UC11', pkg: 'A', L: 360, y: 550, label: 'Giám sát API Gateway',
+   desc: 'Màn “API Gateway”: nhật ký các yêu cầu GET/POST (method, endpoint, status, thời gian xử lý) và các lượt thu thập giá.',
+   tech: 'GET /requests', docs: []},
+  {id: 'I1', pkg: 'A', inc: true, x: 1100, y: 300, label: 'Tính premium so với giá thế giới',
+   desc: 'world_reference = XAUUSD × USDVND × 37.5 / 31.1034768; premium_absolute = ask − world_reference; premium_pct = premium_absolute / world_reference × 100. Tính bằng Decimal 50 chữ số trong app/domain/gold_math.py. Chỉ FX được lấy lùi tối đa FX_MAX_CARRY_DAYS ngày (gắn cờ carried_forward).',
+   tech: 'app/domain/gold_math.py', docs: ['CALCULATIONS.md']},
+  {id: 'I2', pkg: 'A', inc: true, x: 1100, y: 415, label: 'Tính P&L & giá hòa vốn',
+   desc: 'invested = qty × entry_ask + buy_fees; net_proceeds = qty × exit_bid − sell_fees − storage_fees − tax; return_pct = net_pnl / invested × 100; break_even_exit_bid. Ca nghiệm thu: mua 140 tr, bán 137 tr, phí 0 → lỗ 3 tr, −2.142857%.',
+   tech: 'app/domain/gold_math.py', docs: ['CALCULATIONS.md']},
+  {id: 'E1', pkg: 'A', inc: true, x: 840, y: 345, label: 'Nhập giá mua thủ công',
+   desc: 'Tùy chọn manual_entry_ask: được gắn nhãn manual và không tạo báo giá lịch sử giả. Điểm mở rộng: “giá mua”.',
+   tech: 'manual_entry_ask', docs: ['CALCULATIONS.md']},
+  {id: 'E2', pkg: 'A', inc: true, x: 840, y: 485, label: 'Nhập phí & thuế',
+   desc: 'Phí mua, phí bán, phí lưu trữ và thuế (VND), mặc định 0. Hệ thống không tự áp thuế suất pháp lý. Điểm mở rộng: “chi phí giao dịch”.',
+   tech: 'buy_fees, sell_fees, storage_fees, tax', docs: ['CALCULATIONS.md']},
+  // B
+  {id: 'UC12', pkg: 'B', L: 360, y: 668, label: 'Thu thập giá tự động',
+   desc: 'Job trong worker gọi provider qua host cố định (kiểm tra DNS công khai, pin IP + Host/SNI TLS, không redirect), tối đa 3 lần thử có backoff. Advisory lock tuần tự hóa các writer. Exit 0 = success/skipped, 2 = lỗi nguồn/DB hoặc quarantine.',
+   tech: 'python -m app.jobs.collect_daily [--source btmh] · collect_hourly', docs: ['BTMH_VPS_JOB.md', 'OPERATIONS_RUNBOOK.md']},
+  {id: 'E3', pkg: 'B', inc: true, L: 405, y: 740, label: 'Hoãn do Retry-After / robots',
+   desc: 'Retry-After vượt ngân sách 10 giây thì lưu next_poll_after vào PostgreSQL; các lượt sau (kể cả sau khi restart) trả status=skipped. robots cấm hoặc không đọc được thì không tải bảng giá.',
+   tech: 'data_sources.next_poll_after', docs: ['BTMH_VPS_JOB.md']},
+  {id: 'UC13', pkg: 'B', L: 360, y: 820, label: 'Nhập CSV dữ liệu có quyền',
+   desc: 'Nhập lô CSV UTF-8 (kind, provider_id, product_id, provider_timestamp, bid, ask, value, unit, reference_type). Tối đa 2 MiB/10.000 dòng, chặn path traversal/symlink, cả lô atomic; trùng khóa nhưng khác hash thì từ chối toàn bộ lô.',
+   tech: 'python -m app.jobs.import_csv FILE --import-root … --confirm-data-rights', docs: ['DATA_SOURCES.md', 'OPERATIONS_RUNBOOK.md']},
+  {id: 'I4', pkg: 'B', inc: true, x: 930, y: 705, label: 'Kiểm tra quyền & cấu hình nguồn',
+   desc: 'Cần cả license trong catalog và cờ môi trường (vd. BTMH_ENABLED, BTMH_LICENSE_CONFIRMED, BTMH_CONVENTIONS_CONFIRMED) cùng SOURCE_ALLOWLIST. Thiếu một điều kiện là chặn network fetch: license_not_approved_in_catalog, source_disabled, data_rights_not_confirmed…',
+   tech: 'catalog + env flags', docs: ['BTMH_VPS_JOB.md', 'DATA_SOURCES.md']},
+  {id: 'I5', pkg: 'B', inc: true, x: 930, y: 775, label: 'Kiểm định, chống trùng & quarantine',
+   desc: 'Kiểm tra schema, đơn vị, số dương và độ chính xác; hash SHA-256; unique (source, product, timestamp). Biến động ask/bid/spot/FX trên 20% bị quarantine. Snapshot append-only (ORM hook + trigger PostgreSQL).',
+   tech: 'ingestion + DB triggers', docs: ['ARCHITECTURE.md', 'OPERATIONS_RUNBOOK.md']},
+  {id: 'I6', pkg: 'B', inc: true, x: 930, y: 845, label: 'Chọn giá chốt ngày (≤ 18:00 VN)',
+   desc: 'Daily reference là snapshot hợp lệ cuối cùng ≤ 18:00 Asia/Ho_Chi_Minh, trong cửa sổ 120 phút, cùng business_date. FX không giới hạn cửa sổ và có thể carry forward. Báo giá sau 18:00 vẫn được lưu nhưng không dùng làm giá chốt.',
+   tech: 'daily_reference_prices', docs: ['ARCHITECTURE.md', 'DATA_SOURCES.md']},
+  // C
+  {id: 'UC14', pkg: 'C', L: 360, y: 955, label: 'Cấp / thu hồi quyền nguồn',
+   desc: 'Ghi nhận xác nhận quyền của operator vào catalog, kèm ghi chú tham chiếu chứng từ. Thu hồi không xóa lịch sử đã có.',
+   tech: 'python -m app.jobs.catalog --license-btmh | --revoke-btmh | --license-vcb-fx | --license-metals … --license-note', docs: ['BTMH_VPS_JOB.md', 'DATA_SOURCES.md']},
+  {id: 'UC15', pkg: 'C', L: 360, y: 1010, label: 'Theo dõi health & job',
+   desc: 'Hằng ngày kiểm tra health/ready, health của worker/backup, exit status của Schedule Job, log JSON và độ mới của nguồn. Không tạo dữ liệu chỉ để health chuyển xanh.',
+   tech: 'GET /health/live, /health/ready · docker compose logs', docs: ['OPERATIONS_RUNBOOK.md']},
+  {id: 'UC16', pkg: 'C', x: 840, y: 985, label: 'Chạy migration & seed catalog',
+   desc: 'Service migrate (Alembic, role gold_owner) nâng schema và seed metadata catalog, không seed giá; grant role reader/ingestor. Phải hoàn tất trước khi API khởi động; được thực hiện trong bước triển khai (UC19).',
+   tech: 'service migrate · app.jobs.grant_roles', docs: ['DOKPLOY_DEPLOYMENT.md', 'BTMH_VPS_JOB.md']},
+  {id: 'UC17', pkg: 'C', L: 360, y: 1130, label: 'Sao lưu DB lên S3',
+   desc: 'pg_dump định dạng custom → SHA-256 → upload lên S3 với SSE-KMS bắt buộc. Đặt lịch bằng Dokploy Compose Job; cảnh báo khi exit khác 0 hoặc quá 26 giờ không có object mới.',
+   tech: 'docker compose exec backup /usr/local/bin/gold-backup', docs: ['BACKUP_RESTORE.md']},
+  {id: 'UC18', pkg: 'C', L: 360, y: 1192, label: 'Diễn tập phục hồi',
+   desc: 'Tải dump + hash, restore vào database tạm gold_test_restore (không bao giờ đè production), kiểm tra alembic_version, số dòng, hash, trigger append-only; ghi lại RPO/RTO thực đo.',
+   tech: 'pg_restore --exit-on-error --no-owner --no-acl', docs: ['BACKUP_RESTORE.md']},
+  {id: 'UC19', pkg: 'C', L: 360, y: 1065, label: 'Triển khai / rollback release',
+   desc: 'Chạy CI gate, quét lockfile và image (không chấp nhận High/Critical), deploy theo digest; migrate chạy trước API. Rollback bằng image digest, giữ nguyên volume, không bao giờ docker compose down -v.',
+   tech: 'Dokploy Compose · compose.release.yaml', docs: ['OPERATIONS_RUNBOOK.md', 'DOKPLOY_DEPLOYMENT.md', 'SECURITY_CHECKLIST.md']},
+  {id: 'I7', pkg: 'C', inc: true, x: 990, y: 1085, label: 'Xác minh SHA-256 & pg_restore --list',
+   desc: 'sha256sum -c gold.dump.sha256 và pg_restore --list gold.dump phải thành công, ở cả bước backup lẫn restore.',
+   tech: 'sha256sum, pg_restore --list', docs: ['BACKUP_RESTORE.md']},
+];
+
+/* ---------- Quan hệ ---------- */
+const EDGES = [
+  ...['UC01','UC02','UC03','UC04','UC05','UC06','UC07','UC08','UC09','UC10','UC11'].map(u => ({from: 'viewer', to: u, type: 'assoc'})),
+  {from: 'operator', to: 'viewer', type: 'gen'},
+  {from: 'scheduler', to: 'UC12', type: 'assoc'},
+  {from: 'operator', to: 'UC12', type: 'assoc'},
+  {from: 'operator', to: 'UC13', type: 'assoc'},
+  ...['UC14','UC15','UC17','UC18','UC19'].map(u => ({from: 'operator', to: u, type: 'assoc'})),
+  {from: 'UC12', to: 'goldsrc', type: 'assoc'},
+  {from: 'UC12', to: 'spotfx', type: 'assoc'},
+  {from: 'UC17', to: 's3', type: 'assoc'},
+  {from: 'UC18', to: 's3', type: 'assoc'},
+  {from: 'UC05', to: 'I1', type: 'include'},
+  {from: 'UC06', to: 'I1', type: 'include'},
+  {from: 'UC07', to: 'I2', type: 'include'},
+  {from: 'UC08', to: 'I2', type: 'include'},
+  {from: 'E1', to: 'UC07', type: 'extend'},
+  {from: 'E2', to: 'UC07', type: 'extend'},
+  {from: 'E2', to: 'UC08', type: 'extend'},
+  {from: 'E3', to: 'UC12', type: 'extend'},
+  {from: 'UC12', to: 'I4', type: 'include'},
+  {from: 'UC12', to: 'I5', type: 'include'},
+  {from: 'UC12', to: 'I6', type: 'include'},
+  {from: 'UC13', to: 'I4', type: 'include'},
+  {from: 'UC13', to: 'I5', type: 'include'},
+  {from: 'UC13', to: 'I6', type: 'include'},
+  {from: 'UC19', to: 'UC16', type: 'include'},
+  {from: 'UC19', to: 'UC17', type: 'include', via: [700, 1100]},
+  {from: 'UC17', to: 'I7', type: 'include'},
+  {from: 'UC18', to: 'I7', type: 'include'},
+];
+
+/* ---------- Render ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('diagram');
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const el = (tag, attrs = {}, parent) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+const measure = (() => {
+  const c = document.createElement('canvas').getContext('2d');
+  return (t, size = 12.5, weight = 400) => {
+    c.font = `${weight} ${size}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+    return c.measureText(t).width;
+  };
+})();
+
+const defs = el('defs', {}, svg);
+const marker = (id, color, path, fill) => {
+  const m = el('marker', {id, viewBox: '0 0 12 12', refX: 11, refY: 6, markerWidth: 11, markerHeight: 11,
+    orient: 'auto', markerUnits: 'userSpaceOnUse'}, defs);
+  el('path', {d: path, fill: fill || 'none', stroke: color, 'stroke-width': 1.4, 'stroke-linejoin': 'round'}, m);
+};
+marker('open', '#6a7fa3', 'M1,1 L11,6 L1,11');
+marker('open-hi', '#e3b04b', 'M1,1 L11,6 L1,11');
+marker('tri', '#6a7fa3', 'M1,1 L11,6 L1,11 Z', '#0b1220');
+marker('tri-hi', '#e3b04b', 'M1,1 L11,6 L1,11 Z', '#0b1220');
+
+// Boundary + packages
+el('rect', {class: 'boundary', x: 262, y: 18, width: 1006, height: 1236, rx: 14}, svg);
+el('text', {class: 'boundary-t', x: 285, y: 44}, svg).textContent = 'Gold Premium Tracker';
+const btW = measure('Gold Premium Tracker', 15, 700);
+el('text', {x: 285 + btW + 10, y: 44, 'font-size': 11.5, fill: '#8a97ad'}, svg).textContent = '«system» · Vue SPA + FastAPI + PostgreSQL + worker';
+const pkgG = {};
+for (const [k, p] of Object.entries(PKG)) {
+  const g = el('g', {class: `pkg ${k}`, 'data-pkg': k}, svg);
+  el('rect', {x: p.x, y: p.y, width: p.w, height: p.h, rx: 10}, g);
+  el('text', {class: 'pt', x: p.x + 12, y: p.y + 18}, g).textContent = p.label;
+  pkgG[k] = g;
+}
+const edgeLayer = el('g', {}, svg);
+const nodeLayer = el('g', {}, svg);
+
+// Geometry
+const NODES = {};
+for (const u of UCS) {
+  u.rx = Math.max(78, measure(u.label) / 2 + 24);
+  if (u.L != null) u.x = u.L + u.rx;
+  u.ry = 19;
+  u.shape = 'ellipse';
+  u.kind = u.inc ? (u.id.startsWith('E') ? 'Use case mở rộng (extend)' : 'Use case được bao gồm (include)') : 'Use case';
+  NODES[u.id] = u;
+}
+for (const a of ACTORS) {
+  if (a.kind === 'human') { a.shape = 'ellipse'; a.cx = a.x; a.cy = a.y + 4; a.rx = 30; a.ry = 62; }
+  else { a.shape = 'rect'; a.cx = a.x; a.cy = a.y; }
+  a.isActor = true;
+  NODES[a.id] = a;
+}
+const center = n => n.shape === 'ellipse' && n.isActor ? [n.cx, n.cy] : [n.x, n.y];
+function anchor(n, tx, ty, other) {
+  const [cx, cy] = center(n);
+  if (!n.isActor && other && other.isActor) {
+    if (tx < n.x - n.rx) return [n.x - n.rx, n.y];
+    if (tx > n.x + n.rx) return [n.x + n.rx, n.y];
+  }
+  const dx = tx - cx, dy = ty - cy;
+  if (n.shape === 'rect') {
+    const t = Math.min((n.w / 2) / Math.abs(dx || 1e-9), (n.h / 2) / Math.abs(dy || 1e-9));
+    return [cx + dx * t, cy + dy * t];
+  }
+  const t = 1 / Math.sqrt((dx * dx) / (n.rx * n.rx) + (dy * dy) / (n.ry * n.ry));
+  return [cx + dx * t, cy + dy * t];
+}
+
+// Edges
+const edgeEls = [];
+for (const e of EDGES) {
+  const a = NODES[e.from], b = NODES[e.to];
+  const [ax, ay] = center(a), [bx, by] = center(b);
+  const [tx1, ty1] = e.via || [bx, by], [tx2, ty2] = e.via || [ax, ay];
+  const [x1, y1] = anchor(a, tx1, ty1, b), [x2, y2] = anchor(b, tx2, ty2, a);
+  const g = el('g', {class: `edge ${e.type}`}, edgeLayer);
+  const f = v => v.toFixed(1);
+  const p = el('path', {d: e.via ? `M${f(x1)},${f(y1)} Q${e.via[0]},${e.via[1]} ${f(x2)},${f(y2)}` : `M${f(x1)},${f(y1)} L${f(x2)},${f(y2)}`}, g);
+  const mk = e.type === 'gen' ? 'tri' : (e.type === 'include' || e.type === 'extend') ? 'open' : null;
+  if (mk) p.setAttribute('marker-end', `url(#${mk})`);
+  if (e.type === 'include' || e.type === 'extend') {
+    const [mx, my] = e.via ? [(x1 + 2 * e.via[0] + x2) / 4, (y1 + 2 * e.via[1] + y2) / 4] : [x1 + (x2 - x1) * 0.42, y1 + (y2 - y1) * 0.42];
+    const t = el('text', {x: mx, y: my}, g);
+    t.textContent = `«${e.type}»`;
+  }
+  e.g = g; e.mk = mk; e.path = p;
+  edgeEls.push(e);
+}
+
+// Nodes
+for (const u of UCS) {
+  const g = el('g', {class: `node uc ${u.inc ? 'inc' : 'primary'}`, 'data-id': u.id}, pkgG[u.pkg]);
+  el('ellipse', {cx: u.x, cy: u.y, rx: u.rx, ry: u.ry}, g);
+  el('text', {x: u.x, y: u.y}, g).textContent = u.label;
+  if (!u.inc) el('text', {class: 'cd', x: u.x + u.rx - 12, y: u.y - u.ry + 1, 'text-anchor': 'end'}, g).textContent = u.id;
+  u.g = g;
+}
+for (const a of ACTORS) {
+  const g = el('g', {class: `node ${a.kind === 'human' ? 'actor' : 'sys'}`, 'data-id': a.id}, nodeLayer);
+  if (a.kind === 'human') {
+    const {x, y} = a;
+    el('circle', {class: 'fig head', cx: x, cy: y - 36, r: 10}, g);
+    el('path', {class: 'fig', d: `M${x},${y - 26} L${x},${y + 4} M${x - 18},${y - 16} L${x + 18},${y - 16} M${x},${y + 4} L${x - 14},${y + 26} M${x},${y + 4} L${x + 14},${y + 26}`}, g);
+    el('text', {x, y: y + 44}, g).textContent = a.label;
+    el('text', {class: 'sub', x, y: y + 58}, g).textContent = a.sub;
+    el('rect', {class: 'hit', x: x - 34, y: y - 50, width: 68, height: 116, fill: 'transparent'}, g);
+  } else {
+    const {x, y, w, h} = a;
+    el('rect', {x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 6}, g);
+    el('text', {class: 'st', x, y: y - h / 2 + 16}, g).textContent = a.st;
+    el('text', {x, y: y - h / 2 + 34}, g).textContent = a.label;
+    el('text', {class: a.label2 ? '' : 'sub', x, y: y - h / 2 + 52, 'font-weight': a.label2 ? 600 : 400}, g).textContent = a.label2 || a.sub;
+  }
+  a.g = g;
+}
+
+/* ---------- Interaction ---------- */
+const tip = document.getElementById('tip');
+const panel = document.getElementById('panel');
+let selected = null;
+
+function related(id) {
+  const ns = new Set([id]), es = [];
+  for (const e of edgeEls) if (e.from === id || e.to === id) { es.push(e); ns.add(e.from); ns.add(e.to); }
+  return {ns, es};
+}
+function highlight(id) {
+  clearHi();
+  if (!id) return;
+  svg.classList.add('focus');
+  const {ns, es} = related(id);
+  ns.forEach(n => NODES[n].g.classList.add('hi'));
+  es.forEach(e => { e.g.classList.add('hi'); if (e.mk) e.path.setAttribute('marker-end', `url(#${e.mk}-hi)`); });
+}
+function clearHi() {
+  svg.classList.remove('focus');
+  svg.querySelectorAll('.hi').forEach(n => n.classList.remove('hi'));
+  edgeEls.forEach(e => e.mk && e.path.setAttribute('marker-end', `url(#${e.mk})`));
+}
+const nameOf = id => { const n = NODES[id]; return n.isActor ? (n.label + (n.label2 ? ' ' + n.label2 : '')) : n.label; };
+const chip = id => `<span class="chip" data-go="${id}">${NODES[id].isActor ? '' : id + ' · '}${nameOf(id)}</span>`;
+const docLinks = ds => ds.map(d => `<a href="${d}" style="color:var(--blue)">${d}</a>`).join(', ');
+const REL = {
+  assoc: 'Liên kết', gen: 'Tổng quát hóa',
+  include: (e, id) => e.from === id ? 'Bao gồm (include) →' : '← Được bao gồm bởi',
+  extend: (e, id) => e.from === id ? 'Mở rộng (extend) →' : '← Được mở rộng bởi',
+};
+function relText(e, id) { const r = REL[e.type]; return typeof r === 'function' ? r(e, id) : r; }
+
+function showPanel(id) {
+  if (!id) {
+    const n = UCS.filter(u => !u.inc).length;
+    panel.innerHTML = `<h2>Tổng quan</h2>
+      <p>Sơ đồ use case của <b>Gold Premium Tracker</b>, dashboard theo dõi giá vàng, premium so với giá thế giới và mô phỏng lãi/lỗ đầu tư.</p>
+      <ul><li><b>${n}</b> use case chính, <b>${UCS.length - n}</b> use case include/extend</li>
+      <li><b>${ACTORS.length}</b> tác nhân: 2 người, 1 hệ thống lập lịch, 3 hệ thống ngoài</li>
+      <li><b>${EDGES.length}</b> quan hệ</li></ul>
+      <h3>Nguyên tắc rút ra từ tài liệu</h3>
+      <ul><li>Không đăng nhập, không có endpoint ghi public: mọi thao tác ghi đi qua CLI/worker.</li>
+      <li>Tính tiền bằng Decimal ở Python; trình duyệt chỉ định dạng và vẽ biểu đồ.</li>
+      <li>Dữ liệu nguồn và CSV đều không đáng tin cho tới khi qua bước kiểm định.</li>
+      <li>Snapshot append-only, không nội suy, không seed giá.</li></ul>
+      <h3>Cách dùng</h3>
+      <p class="hint">Rê chuột lên một phần tử để làm nổi các quan hệ của nó, bấm để xem chi tiết. Bấm vào nền để bỏ chọn. Có thể ẩn từng nhóm bằng các ô chọn trên thanh công cụ.</p>
+      <h3>Ký hiệu</h3>
+      <svg width="300" height="132" style="display:block">
+        <line x1="6" y1="12" x2="70" y2="12" stroke="#6a7fa3" stroke-width="1.4"/><text x="80" y="16" font-size="12" fill="#c8d1e0">Liên kết tác nhân ↔ use case</text>
+        <line x1="6" y1="38" x2="66" y2="38" stroke="#6a7fa3" stroke-width="1.4" stroke-dasharray="6 4"/><path d="M60,33 L70,38 L60,43" fill="none" stroke="#6a7fa3" stroke-width="1.4"/><text x="80" y="42" font-size="12" fill="#c8d1e0">«include» / «extend»</text>
+        <line x1="6" y1="64" x2="62" y2="64" stroke="#6a7fa3" stroke-width="1.4"/><path d="M60,58 L71,64 L60,70 Z" fill="#0b1220" stroke="#6a7fa3" stroke-width="1.4"/><text x="80" y="68" font-size="12" fill="#c8d1e0">Tổng quát hóa (kế thừa)</text>
+        <ellipse cx="38" cy="92" rx="32" ry="11" fill="#131e31" stroke="#55709c"/><text x="80" y="96" font-size="12" fill="#c8d1e0">Use case chính</text>
+        <ellipse cx="38" cy="120" rx="32" ry="11" fill="#0f1828" stroke="#3a4d70" stroke-dasharray="4 3"/><text x="80" y="124" font-size="12" fill="#c8d1e0">Use case include / extend</text>
+      </svg>`;
+    return;
+  }
+  const n = NODES[id];
+  const {es} = related(id);
+  const groups = {};
+  for (const e of es) { const k = relText(e, id); (groups[k] ||= []).push(e.from === id ? e.to : e.from); }
+  panel.innerHTML = `
+    ${n.isActor ? '' : `<div class="code">${id}</div>`}
+    <h2>${nameOf(id)}</h2>
+    <span class="kind">${n.isActor ? (n.kind === 'human' ? 'Tác nhân' : 'Tác nhân · hệ thống') : n.kind}${n.pkg ? ' · nhóm ' + n.pkg : ''}</span>
+    <p>${n.desc}</p>
+    ${n.tech ? `<h3>Kỹ thuật</h3><p><code>${n.tech}</code></p>` : ''}
+    ${Object.entries(groups).map(([k, ids]) => `<h3>${k}</h3><div>${ids.map(chip).join('')}</div>`).join('')}
+    ${n.docs && n.docs.length ? `<h3>Tài liệu</h3><p>${docLinks(n.docs)}</p>` : ''}
+    <p style="margin-top:16px"><span class="chip" data-go="">← Tổng quan</span></p>`;
+}
+function select(id) {
+  if (selected) NODES[selected]?.g.classList.remove('sel');
+  selected = id || null;
+  if (selected) {
+    NODES[selected].g.classList.add('sel');
+    const pk = NODES[selected].pkg;
+    if (pk && pkgG[pk].classList.contains('hidden')) togglePkg(pk, true);
+  }
+  highlight(selected);
+  showPanel(selected);
+}
+panel.addEventListener('click', ev => {
+  const go = ev.target.closest('[data-go]');
+  if (!go) return;
+  select(go.dataset.go);
+  if (go.dataset.go) scrollToNode(go.dataset.go);
+});
+svg.addEventListener('mouseover', ev => {
+  const g = ev.target.closest('.node'); if (!g) return;
+  highlight(g.dataset.id);
+  const n = NODES[g.dataset.id];
+  tip.innerHTML = `<b>${n.isActor ? '' : g.dataset.id + ' · '}${nameOf(g.dataset.id)}</b>${n.tech ? `<br><code>${n.tech}</code>` : ''}`;
+  tip.style.display = 'block';
+});
+svg.addEventListener('mousemove', ev => {
+  if (tip.style.display !== 'block') return;
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 360) + 'px';
+  tip.style.top = (ev.clientY + 14) + 'px';
+});
+svg.addEventListener('mouseout', ev => {
+  const g = ev.target.closest('.node'); if (!g || g.contains(ev.relatedTarget)) return;
+  tip.style.display = 'none';
+  highlight(selected);
+});
+svg.addEventListener('click', ev => {
+  const g = ev.target.closest('.node');
+  select(g ? g.dataset.id : null);
+});
+
+// Packages toggle
+function togglePkg(k, on) {
+  pkgG[k].classList.toggle('hidden', !on);
+  document.querySelector(`input[data-pkg="${k}"]`).checked = on;
+  const visible = id => { const n = NODES[id]; return n.isActor || !pkgG[n.pkg].classList.contains('hidden'); };
+  edgeEls.forEach(e => e.g.style.display = visible(e.from) && visible(e.to) ? '' : 'none');
+}
+document.querySelectorAll('input[data-pkg]').forEach(cb => cb.addEventListener('change', () => togglePkg(cb.dataset.pkg, cb.checked)));
+
+// Zoom
+const vp = document.getElementById('viewport');
+let zoom = 1;
+function setZoom(z) {
+  zoom = Math.min(2.5, Math.max(0.35, z));
+  svg.setAttribute('width', W * zoom); svg.setAttribute('height', H * zoom);
+  document.getElementById('zoomv').textContent = Math.round(zoom * 100) + '%';
+}
+const fit = () => setZoom(Math.min((vp.clientWidth - 8) / W, (vp.clientHeight - 8) / H));
+document.getElementById('zi').onclick = () => setZoom(zoom * 1.15);
+document.getElementById('zo').onclick = () => setZoom(zoom / 1.15);
+document.getElementById('fit').onclick = fit;
+vp.addEventListener('wheel', ev => { if (!ev.ctrlKey) return; ev.preventDefault(); setZoom(zoom * (ev.deltaY < 0 ? 1.08 : 1 / 1.08)); }, {passive: false});
+function scrollToNode(id) {
+  const n = NODES[id]; const [cx, cy] = center(n);
+  vp.scrollTo({left: cx * zoom - vp.clientWidth / 2, top: cy * zoom - vp.clientHeight / 2, behavior: 'smooth'});
+}
+
+// Download SVG
+document.getElementById('dl').onclick = () => {
+  const clone = svg.cloneNode(true);
+  clone.classList.remove('focus');
+  clone.querySelectorAll('.hi,.sel').forEach(n => n.classList.remove('hi', 'sel'));
+  const css = [...document.styleSheets[0].cssRules].map(r => r.cssText).join('\n')
+    .replace(/var\(--([a-zA-Z]+)\)/g, (m, v) => getComputedStyle(document.documentElement).getPropertyValue('--' + v).trim());
+  const st = document.createElementNS(NS, 'style'); st.textContent = css; clone.insertBefore(st, clone.firstChild);
+  const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', W); bg.setAttribute('height', H); bg.setAttribute('fill', '#0b1220');
+  clone.insertBefore(bg, st.nextSibling);
+  clone.setAttribute('width', W); clone.setAttribute('height', H);
+  const blob = new Blob([new XMLSerializer().serializeToString(clone)], {type: 'image/svg+xml'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gold_use_case_diagram.svg'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// Catalog table
+const PKGNAME = {A: 'Tra cứu & phân tích', B: 'Thu thập dữ liệu', C: 'Quản trị & vận hành'};
+document.getElementById('rows').innerHTML = UCS.map(u => {
+  const actors = EDGES.filter(e => e.type === 'assoc' && (e.to === u.id || e.from === u.id))
+    .map(e => e.to === u.id ? e.from : e.to).map(nameOf);
+  const rels = EDGES.filter(e => (e.type === 'include' || e.type === 'extend') && (e.from === u.id || e.to === u.id))
+    .map(e => `${relText(e, u.id)} ${e.from === u.id ? e.to : e.from}`);
+  return `<tr data-id="${u.id}" style="cursor:pointer"><td class="c">${u.id}</td><td><b>${u.label}</b>${u.inc ? ' <span class="tag">' + (u.id.startsWith('E') ? 'extend' : 'include') + '</span>' : ''}</td>
+    <td>${PKGNAME[u.pkg]}</td><td>${actors.join(', ') || '<span style="color:var(--muted)">—</span>'}</td>
+    <td>${rels.join('<br>') || '<span style="color:var(--muted)">—</span>'}</td><td><code>${u.tech || ''}</code></td><td>${docLinks(u.docs)}</td></tr>`;
+}).join('');
+document.getElementById('rows').addEventListener('click', ev => {
+  const tr = ev.target.closest('tr'); if (!tr || ev.target.closest('a')) return;
+  select(tr.dataset.id); window.scrollTo({top: 0, behavior: 'smooth'}); setTimeout(() => scrollToNode(tr.dataset.id), 300);
+});
+
+setZoom(1); fit(); showPanel(null);
+addEventListener('resize', () => { if (zoom < 1) fit(); });
+</script>
+</body>
+</html>

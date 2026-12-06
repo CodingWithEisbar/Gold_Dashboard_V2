@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Premium · Relation Model (PostgreSQL gold)</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2b; --card:#131e31; --card-h:#1a2740; --line:#24324c;
+    --text:#e6ebf4; --muted:#8a97ad; --gold:#e3b04b; --gold-soft:rgba(227,176,75,.14);
+    --pk:#e3b04b; --fk:#5aa9e6; --null:#8a97ad; --uq:#7bd389; --edge:#5a6f93; --edge-hi:#e3b04b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 20px;
+    border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:20}
+  header h1{font-size:15px;margin:0;letter-spacing:.3px}
+  header h1 span{color:var(--gold)}
+  header .meta{color:var(--muted);font-size:12px}
+  .toolbar{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .toolbar button,.toolbar label{background:var(--card);color:var(--text);border:1px solid var(--line);
+    border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer;user-select:none}
+  .toolbar button:hover,.toolbar label:hover{border-color:var(--gold)}
+  .toolbar input{accent-color:var(--gold);vertical-align:-2px;margin-right:4px}
+  #zoomv{color:var(--muted);min-width:44px;text-align:center}
+  #viewport{position:relative;overflow:auto;height:calc(100vh - 57px)}
+  #stage{position:relative;transform-origin:0 0;width:1400px;height:1800px}
+  svg#edges{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+  svg#edges path.hit{pointer-events:stroke;stroke:transparent;stroke-width:12;fill:none;cursor:help}
+  svg#edges .rel{fill:none;stroke:var(--edge);stroke-width:1.6;transition:stroke .15s,opacity .15s}
+  svg#edges .mk{stroke:var(--edge);stroke-width:1.6;fill:none;transition:stroke .15s,opacity .15s}
+  svg#edges .mk.c{fill:var(--bg)}
+  svg#edges g.on .rel, svg#edges g.on .mk{stroke:var(--edge-hi);stroke-width:2.2}
+  svg#edges g.off{opacity:.12}
+  .tbl{position:absolute;width:340px;background:var(--card);border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 6px 20px rgba(0,0,0,.35);transition:border-color .15s,opacity .15s}
+  .tbl.on{border-color:var(--gold)}
+  .tbl.off{opacity:.35}
+  .tbl .hd{padding:9px 12px;border-bottom:1px solid var(--line);cursor:grab;display:flex;align-items:baseline;gap:8px;
+    background:linear-gradient(180deg,var(--card-h),var(--card));border-radius:10px 10px 0 0}
+  .tbl .hd:active{cursor:grabbing}
+  .tbl .hd b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;color:var(--gold)}
+  .tbl .hd small{color:var(--muted);font-size:11px;margin-left:auto}
+  .tbl .desc{padding:6px 12px 4px;color:var(--muted);font-size:11.5px;border-bottom:1px dashed var(--line)}
+  .row{display:flex;align-items:center;gap:6px;height:24px;padding:0 12px;border-bottom:1px solid rgba(36,50,76,.5)}
+  .row:hover{background:var(--gold-soft)}
+  .row .n{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:nowrap}
+  .row .n.pk{color:var(--pk);font-weight:600}
+  .row .n.fk{color:var(--fk)}
+  .row .t{margin-left:auto;color:var(--muted);font-size:11.5px;white-space:nowrap;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .row .d{color:#6f7f99;font-size:11px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;display:none}
+  body.showdef .row .d{display:inline}
+  .bd{font-size:9.5px;font-weight:700;border-radius:3px;padding:0 4px;line-height:15px;letter-spacing:.3px}
+  .bd.pk{background:rgba(227,176,75,.18);color:var(--pk)}
+  .bd.fk{background:rgba(90,169,230,.18);color:var(--fk)}
+  .bd.nl{background:rgba(138,151,173,.15);color:var(--null)}
+  .bd.uq{background:rgba(123,211,137,.15);color:var(--uq)}
+  .cons{padding:7px 12px 9px;font-size:11px;color:var(--muted);display:none}
+  body.showcons .cons{display:block}
+  .cons div{font-family:ui-monospace,Menlo,Consolas,monospace;margin:2px 0;word-break:break-word}
+  .cons div i{font-style:normal;color:var(--gold);margin-right:4px}
+  #tip{position:fixed;pointer-events:none;background:#0f1828;border:1px solid var(--gold);color:var(--text);
+    padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:50;max-width:360px}
+  #legend{position:fixed;right:16px;bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-size:11.5px;color:var(--muted);z-index:15;width:270px}
+  #legend h3{margin:0 0 6px;font-size:12px;color:var(--text);cursor:pointer}
+  #legend h3::after{content:' ▾';color:var(--muted)}
+  #legend.min{width:auto}
+  #legend.min h3{margin:0}
+  #legend.min h3::after{content:' ▸'}
+  #legend.min > :not(h3){display:none}
+  #legend .li{display:flex;align-items:center;gap:8px;margin:4px 0}
+  #legend svg{flex:none}
+  #notes{position:absolute;width:340px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:12px 16px;color:var(--muted);font-size:12px}
+  #notes h3{margin:0 0 6px;color:var(--text);font-size:13px}
+  #notes ul{margin:0;padding-left:18px}
+  #notes li{margin:4px 0}
+  #notes code{color:var(--gold);font-size:11.5px}
+  @media print{header,#legend{display:none}#viewport{height:auto;overflow:visible}}
+</style>
+</head>
+<body class="showcons">
+<header>
+  <h1>Gold Premium · <span>Relation Model</span></h1>
+  <div class="meta">PostgreSQL · database <code>gold</code> · schema <code>public</code> · 8 bảng nghiệp vụ, 11 khóa ngoại</div>
+  <div class="toolbar">
+    <label><input type="checkbox" id="cbCons" checked>Ràng buộc</label>
+    <label><input type="checkbox" id="cbDef">Default</label>
+    <button id="zo" title="Thu nhỏ">−</button><span id="zoomv">100%</span><button id="zi" title="Phóng to">+</button>
+    <button id="fit">Vừa màn hình</button>
+    <button id="reset">Bố cục gốc</button>
+  </div>
+</header>
+
+<div id="viewport"><div id="stage">
+  <svg id="edges"></svg>
+  <div id="notes">
+    <h3>Ghi chú mô hình</h3>
+    <ul>
+      <li>Mọi cột <code>timestamptz</code> lưu theo UTC. <code>business_date</code> tính theo giờ Việt Nam (<code>Asia/Ho_Chi_Minh</code>).</li>
+      <li>4 bảng <code>*_snapshots</code> dùng chung một bộ cột gốc và chỉ được thêm mới (append-only): ORM chặn mọi UPDATE/DELETE.</li>
+      <li><code>daily_reference_prices</code> là giá chốt ngày: mỗi (sản phẩm, ngày) có một dòng, trỏ tới 1 quote bắt buộc, còn spot và FX là tùy chọn. Premium chỉ tính được khi có đủ cả quote, spot và FX.</li>
+      <li><code>ingestion_runs</code> là log mỗi lần worker gọi nguồn. Thời điểm xác nhận FX (<code>fx_confirmed_at</code>) lấy từ bảng này, nhưng không có khóa ngoại nối hai bảng.</li>
+      <li>Không vẽ bảng <code>alembic_version</code> vì bảng này chỉ để theo dõi migration.</li>
+      <li>Nguồn: <code>backend/app/models.py</code> tại commit <code>0dd9aed</code>, đã đối chiếu với kết quả <code>\dt</code> trên DB production ngày 06/12/2026.</li>
+    </ul>
+  </div>
+</div></div>
+<div id="tip"></div>
+<div id="legend">
+  <h3 onclick="this.parentElement.classList.toggle('min')">Ký hiệu</h3>
+  <div class="li"><span class="bd pk">PK</span> khóa chính <span class="bd fk">FK</span> khóa ngoại</div>
+  <div class="li"><span class="bd nl">NULL</span> cho phép null <span class="bd uq">UQ</span> nằm trong unique</div>
+  <div class="li"><svg width="64" height="16"><line x1="2" y1="8" x2="62" y2="8" stroke="#5a6f93" stroke-width="1.6"/><line x1="8" y1="2" x2="8" y2="14" stroke="#5a6f93" stroke-width="1.6"/><line x1="13" y1="2" x2="13" y2="14" stroke="#5a6f93" stroke-width="1.6"/></svg>đúng 1 (FK NOT NULL)</div>
+  <div class="li"><svg width="64" height="16"><line x1="2" y1="8" x2="62" y2="8" stroke="#5a6f93" stroke-width="1.6"/><line x1="8" y1="2" x2="8" y2="14" stroke="#5a6f93" stroke-width="1.6"/><circle cx="17" cy="8" r="4" fill="#0b1220" stroke="#5a6f93" stroke-width="1.6"/></svg>0 hoặc 1 (FK nullable)</div>
+  <div class="li"><svg width="64" height="16"><line x1="2" y1="8" x2="62" y2="8" stroke="#5a6f93" stroke-width="1.6"/><line x1="62" y1="2" x2="50" y2="8" stroke="#5a6f93" stroke-width="1.6"/><line x1="62" y1="14" x2="50" y2="8" stroke="#5a6f93" stroke-width="1.6"/><circle cx="44" cy="8" r="4" fill="#0b1220" stroke="#5a6f93" stroke-width="1.6"/></svg>0..nhiều</div>
+  <div style="margin-top:6px">Kéo tiêu đề bảng để di chuyển. Bấm vào bảng để làm nổi các quan hệ của nó.</div>
+</div>
+
+<script>
+const TS = 'timestamptz';
+const SNAP = (extraTop, extraBottom) => [
+  {n:'id', t:'integer', pk:1, d:'serial'},
+  {n:'provider_id', t:'varchar(64)', fk:'data_sources'},
+  ...extraTop,
+  {n:'source_url', t:'varchar(500)'},
+  {n:'provider_timestamp', t:TS},
+  {n:'fetched_at', t:TS, d:'now()'},
+  {n:'business_date', t:'date'},
+  {n:'timezone', t:'varchar(64)', d:"'Asia/Ho_Chi_Minh'"},
+  {n:'raw_payload_hash', t:'varchar(64)'},
+  {n:'quality_flag', t:'varchar(24)', d:"'valid'"},
+  {n:'reference_type', t:'varchar(24)'},
+  {n:'quality_reason', t:'varchar(120)', nl:1},
+  ...extraBottom,
+  {n:'created_at', t:TS, d:'now()'},
+];
+const SNAP_CK = ["CHECK quality_flag IN ('valid','quarantined')", "CHECK reference_type IN ('manual','official','sample')", "APPEND-ONLY: chặn UPDATE / DELETE (ORM event)"];
+
+const TABLES = {
+  data_sources:{x:90,y:330, desc:'Danh mục nguồn dữ liệu và trạng thái quyền thu thập', cols:[
+    {n:'id', t:'varchar(64)', pk:1},
+    {n:'name', t:'varchar(120)'},
+    {n:'source_url', t:'varchar(500)'},
+    {n:'license_status', t:'varchar(40)', d:"'unverified'"},
+    {n:'license_note', t:'varchar(1000)', d:"'Chưa xác minh…'"},
+    {n:'last_success_at', t:TS, nl:1},
+    {n:'last_error_code', t:'varchar(80)', nl:1},
+    {n:'next_poll_after', t:TS, nl:1},
+    {n:'created_at', t:TS, d:'now()'},
+  ], cons:[]},
+  ingestion_runs:{x:90,y:30, desc:'Log mỗi lần worker gọi một nguồn', cols:[
+    {n:'id', t:'integer', pk:1, d:'serial'},
+    {n:'provider_id', t:'varchar(64)', fk:'data_sources'},
+    {n:'started_at', t:TS, d:'now()'},
+    {n:'finished_at', t:TS, nl:1},
+    {n:'status', t:'varchar(40)', d:"'running'"},
+    {n:'inserted', t:'integer', d:'0'},
+    {n:'duplicates', t:'integer', d:'0'},
+    {n:'quarantined', t:'integer', d:'0'},
+    {n:'error_code', t:'varchar(80)', nl:1},
+  ], cons:[]},
+  futures_snapshots:{x:90,y:690, desc:'Giá vàng kỳ hạn theo hợp đồng (USD/troy oz)', cols:SNAP(
+    [{n:'contract', t:'varchar(7)', uq:1}],
+    [{n:'price', t:'numeric(24,8)'},{n:'currency', t:'varchar(8)', d:"'USD'"},{n:'unit', t:'varchar(24)', d:"'USD/troy_oz'"}]),
+    cons:['UNIQUE (provider_id, contract, provider_timestamp)','CHECK price > 0 AND price <= 1e12',...SNAP_CK,'INDEX ix_futures_date (business_date, quality_flag)'], uqcols:['provider_id','provider_timestamp']},
+  gold_products:{x:520,y:30, desc:'Danh mục sản phẩm vàng trong nước', cols:[
+    {n:'id', t:'varchar(64)', pk:1},
+    {n:'provider_id', t:'varchar(64)', fk:'data_sources', uq:1},
+    {n:'product_code', t:'varchar(64)', uq:1},
+    {n:'name', t:'varchar(120)'},
+    {n:'location', t:'varchar(64)', uq:1},
+    {n:'purity', t:'numeric(8,6)', nl:1},
+    {n:'currency', t:'varchar(8)', d:"'VND'"},
+    {n:'unit', t:'varchar(24)', d:"'VND/luong'"},
+    {n:'created_at', t:TS, d:'now()'},
+  ], cons:['UNIQUE (provider_id, product_code, location)','CHECK purity > 0 AND purity <= 1']},
+  quote_snapshots:{x:520,y:340, desc:'Báo giá mua/bán trong nước (VND/lượng)', cols:SNAP(
+    [{n:'product_id', t:'varchar(64)', fk:'gold_products', uq:1}],
+    [{n:'time_basis', t:'varchar(24)', d:"'provider'"},{n:'bid', t:'numeric(24,8)'},{n:'ask', t:'numeric(24,8)'},
+     {n:'currency', t:'varchar(8)', d:"'VND'"},{n:'unit', t:'varchar(24)', d:"'VND/luong'"}]),
+    cons:['UNIQUE (provider_id, product_id, provider_timestamp)','CHECK ask >= bid AND bid >= 0 AND ask > 0 AND ask <= 1e12',...SNAP_CK,'INDEX ix_quote_series_date (product_id, business_date, quality_flag)'], uqcols:['provider_id','provider_timestamp']},
+  spot_snapshots:{x:520,y:930, desc:'Giá vàng thế giới giao ngay XAU/USD', cols:SNAP([],
+    [{n:'price', t:'numeric(24,8)'},{n:'currency', t:'varchar(8)', d:"'USD'"},{n:'unit', t:'varchar(24)', d:"'USD/troy_oz'"}]),
+    cons:['UNIQUE (provider_id, provider_timestamp)','CHECK price > 0 AND price <= 1e12',...SNAP_CK,'INDEX ix_spot_date (business_date, quality_flag)'], uqcols:['provider_id','provider_timestamp']},
+  fx_snapshots:{x:520,y:1430, desc:'Tỷ giá USD/VND (reference_mid hoặc bank_sell)', cols:SNAP([],
+    [{n:'rate', t:'numeric(24,8)'},{n:'currency', t:'varchar(8)', d:"'VND'"},{n:'unit', t:'varchar(24)', d:"'VND/USD'"},
+     {n:'convention', t:'varchar(32)', d:"'reference_mid'", uq:1}]),
+    cons:['UNIQUE (provider_id, provider_timestamp, convention)','CHECK rate > 0 AND rate <= 1e12',"CHECK convention IN ('reference_mid','bank_sell')",...SNAP_CK,'INDEX ix_fx_date (business_date, quality_flag)'], uqcols:['provider_id','provider_timestamp']},
+  daily_reference_prices:{x:960,y:560, desc:'Giá chốt ngày theo sản phẩm, đầu vào để tính premium', cols:[
+    {n:'id', t:'integer', pk:1, d:'serial'},
+    {n:'product_id', t:'varchar(64)', fk:'gold_products', uq:1},
+    {n:'business_date', t:'date', uq:1},
+    {n:'quote_snapshot_id', t:'integer', fk:'quote_snapshots'},
+    {n:'spot_snapshot_id', t:'integer', fk:'spot_snapshots', nl:1},
+    {n:'fx_snapshot_id', t:'integer', fk:'fx_snapshots', nl:1},
+    {n:'fx_confirmed_at', t:TS, nl:1},
+    {n:'selection_method', t:'varchar(120)'},
+    {n:'created_at', t:TS, d:'now()'},
+  ], cons:['UNIQUE (product_id, business_date)']},
+};
+const COLUMNS = [
+  {x:60,  items:['ingestion_runs','futures_snapshots','fx_snapshots']},
+  {x:500, items:['data_sources','gold_products','daily_reference_prices','#notes']},
+  {x:940, items:['quote_snapshots','spot_snapshots']},
+];
+let userMoved = false;
+
+const stage = document.getElementById('stage');
+const svg = document.getElementById('edges');
+const tip = document.getElementById('tip');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cards = {};
+const RELS = [];
+
+for (const [name, tb] of Object.entries(TABLES)) {
+  (tb.uqcols||[]).forEach(u => { const c = tb.cols.find(c=>c.n===u); if (c) c.uq = 1; });
+  const el = document.createElement('div');
+  el.className = 'tbl'; el.dataset.t = name;
+  el.style.left = tb.x + 'px'; el.style.top = tb.y + 'px';
+  el.innerHTML = `<div class="hd"><b>${name}</b><small>${tb.cols.length} cột</small></div>
+    <div class="desc">${esc(tb.desc)}</div>
+    ${tb.cols.map(c => `<div class="row" data-c="${c.n}" title="${esc(c.n)} · ${esc(c.t)}${c.nl?' · NULL':' · NOT NULL'}${c.d?' · default '+esc(c.d):''}${c.fk?' · → '+c.fk+'.id':''}">
+      <span class="n ${c.pk?'pk':c.fk?'fk':''}">${c.n}</span>
+      ${c.pk?'<span class="bd pk">PK</span>':''}${c.fk?'<span class="bd fk">FK</span>':''}${c.uq&&!c.pk?'<span class="bd uq">UQ</span>':''}${c.nl?'<span class="bd nl">NULL</span>':''}
+      <span class="t">${c.t}</span><span class="d">${c.d?'= '+esc(c.d):''}</span></div>`).join('')}
+    ${tb.cons.length?`<div class="cons">${tb.cons.map(s=>`<div><i>◆</i>${esc(s)}</div>`).join('')}</div>`:''}`;
+  stage.appendChild(el);
+  cards[name] = el;
+  tb.cols.filter(c=>c.fk).forEach(c => RELS.push({child:name, col:c.n, parent:c.fk, nullable:!!c.nl}));
+}
+
+function anchor(table, col) {
+  const card = cards[table], row = card.querySelector(`.row[data-c="${col}"]`);
+  const x = card.offsetLeft, y = card.offsetTop + row.offsetTop + row.offsetHeight/2;
+  return {l:x, r:x + card.offsetWidth, y, cx:x + card.offsetWidth/2};
+}
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+function draw() {
+  svg.innerHTML = '';
+  const loopCount = {};
+  RELS.forEach((r, i) => {
+    const a = anchor(r.child, r.col), b = anchor(r.parent, 'id');
+    let x1, x2, d1, d2, path;
+    if (Math.abs(a.cx - b.cx) < 200) { // cùng cột: vòng ra bên phải
+      const k = loopCount[r.parent] = (loopCount[r.parent]||0) + 1;
+      x1 = a.r; x2 = b.r; d1 = d2 = 1;
+      const off = 34 + k*18;
+      path = `M${x1} ${a.y} C${x1+off} ${a.y},${x2+off} ${b.y},${x2} ${b.y}`;
+    } else {
+      if (a.cx < b.cx) { x1 = a.r; x2 = b.l; d1 = 1; d2 = -1; } else { x1 = a.l; x2 = b.r; d1 = -1; d2 = 1; }
+      const dx = Math.max(50, Math.abs(x2 - x1) / 2);
+      path = `M${x1} ${a.y} C${x1+d1*dx} ${a.y},${x2+d2*dx} ${b.y},${x2} ${b.y}`;
+    }
+    const g = mk('g', {'data-c':r.child, 'data-p':r.parent});
+    g.appendChild(mk('path', {d:path, class:'rel'}));
+    // phía con: 0..nhiều (vòng + chân chim)
+    g.appendChild(mk('path', {d:`M${x1+d1*13} ${a.y} L${x1} ${a.y-6} M${x1+d1*13} ${a.y} L${x1} ${a.y+6}`, class:'mk'}));
+    g.appendChild(mk('circle', {cx:x1+d1*19, cy:a.y, r:4, class:'mk c'}));
+    // phía cha: đúng 1 hoặc 0..1
+    g.appendChild(mk('line', {x1:x2+d2*7, y1:b.y-6, x2:x2+d2*7, y2:b.y+6, class:'mk'}));
+    if (r.nullable) g.appendChild(mk('circle', {cx:x2+d2*16, cy:b.y, r:4, class:'mk c'}));
+    else g.appendChild(mk('line', {x1:x2+d2*12, y1:b.y-6, x2:x2+d2*12, y2:b.y+6, class:'mk'}));
+    const hit = mk('path', {d:path, class:'hit'});
+    hit.addEventListener('mousemove', e => {
+      tip.style.display = 'block'; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 12 + 'px';
+      tip.innerHTML = `<b>${r.child}.${r.col}</b> → <b>${r.parent}.id</b><br>${r.parent} 1 — ${r.nullable?'0..1':'1'} · ${r.child} 0..n${r.nullable?'<br><span style="color:#8a97ad">FK nullable: dòng con có thể không trỏ tới đâu</span>':''}`;
+    });
+    hit.addEventListener('mouseleave', () => tip.style.display = 'none');
+    g.appendChild(hit);
+    svg.appendChild(g);
+  });
+  applyFocus();
+}
+
+function layout() {
+  COLUMNS.forEach(col => {
+    let y = 30;
+    col.items.forEach(id => {
+      const el = id.startsWith('#') ? document.querySelector(id) : cards[id];
+      el.style.left = col.x + 'px'; el.style.top = y + 'px';
+      y += el.offsetHeight + 34;
+    });
+  });
+  sizeStage();
+}
+function sizeStage() {
+  let w = 0, h = 0;
+  stage.querySelectorAll('.tbl,#notes').forEach(el => { w = Math.max(w, el.offsetLeft + el.offsetWidth); h = Math.max(h, el.offsetTop + el.offsetHeight); });
+  stage.style.width = (w + 120) + 'px'; stage.style.height = (h + 60) + 'px';
+}
+
+let focus = null;
+function applyFocus() {
+  const related = new Set(focus ? [focus] : []);
+  svg.querySelectorAll('g').forEach(g => {
+    const hit = focus && (g.dataset.c === focus || g.dataset.p === focus);
+    if (hit) { related.add(g.dataset.c); related.add(g.dataset.p); }
+    g.classList.toggle('on', !!hit); g.classList.toggle('off', !!focus && !hit);
+  });
+  for (const [n, el] of Object.entries(cards)) {
+    el.classList.toggle('on', n === focus);
+    el.classList.toggle('off', !!focus && !related.has(n));
+  }
+}
+
+// kéo thả
+let scale = 1, drag = null, moved = false;
+stage.addEventListener('mousedown', e => {
+  const hd = e.target.closest('.hd'); if (!hd) return;
+  const card = hd.parentElement;
+  drag = {card, sx:e.clientX, sy:e.clientY, ox:card.offsetLeft, oy:card.offsetTop}; moved = false;
+  e.preventDefault();
+});
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+  const nx = Math.max(0, drag.ox + (e.clientX - drag.sx) / scale), ny = Math.max(0, drag.oy + (e.clientY - drag.sy) / scale);
+  if (Math.abs(nx - drag.ox) + Math.abs(ny - drag.oy) > 3) { moved = true; userMoved = true; }
+  drag.card.style.left = nx + 'px'; drag.card.style.top = ny + 'px';
+  draw();
+});
+window.addEventListener('mouseup', () => { if (drag) sizeStage(); drag = null; });
+stage.addEventListener('click', e => {
+  if (moved) { moved = false; return; }
+  const card = e.target.closest('.tbl');
+  focus = card && focus !== card.dataset.t ? card.dataset.t : null;
+  applyFocus();
+});
+
+// zoom & toolbar
+function setScale(s) {
+  scale = Math.min(1.6, Math.max(0.35, s));
+  stage.style.transform = `scale(${scale})`;
+  document.getElementById('zoomv').textContent = Math.round(scale*100) + '%';
+}
+document.getElementById('zi').onclick = () => setScale(scale + 0.1);
+document.getElementById('zo').onclick = () => setScale(scale - 0.1);
+document.getElementById('fit').onclick = () => {
+  const vp = document.getElementById('viewport');
+  let w = 0, h = 0;
+  stage.querySelectorAll('.tbl,#notes').forEach(el => { w = Math.max(w, el.offsetLeft + el.offsetWidth); h = Math.max(h, el.offsetTop + el.offsetHeight); });
+  setScale(Math.min((vp.clientWidth - 20) / (w + 20), (vp.clientHeight - 20) / (h + 20)));
+};
+document.getElementById('reset').onclick = () => {
+  userMoved = false; focus = null; layout(); draw();
+};
+const relayout = () => { if (!userMoved) layout(); else sizeStage(); draw(); };
+document.getElementById('cbCons').onchange = e => { document.body.classList.toggle('showcons', e.target.checked); relayout(); };
+document.getElementById('cbDef').onchange = e => { document.body.classList.toggle('showdef', e.target.checked); relayout(); };
+
+layout(); draw();
+window.addEventListener('load', relayout);
+</script>
+</body>
+</html>
